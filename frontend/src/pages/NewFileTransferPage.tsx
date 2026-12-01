@@ -47,8 +47,8 @@ import {
   PageRoutes,
   RESUME_PARAM,
   activeTransferPath,
+  fromView,
   historicalTransferPath,
-  isFromDrafts,
   newFileTransferPath,
   resumeUploadPath,
   servicePath,
@@ -73,7 +73,9 @@ function NewFileTransferPageContent({ resumeTransferId }: { resumeTransferId: st
   const { t } = useTranslation()
   const { serviceId = '' } = useParams()
   const navigate = useNavigate()
-  const openedFromDrafts = isFromDrafts(useLocation().state)
+  const locationState = useLocation().state
+  // The list the form was opened from. Opened from the service, or by address, there is none.
+  const origin = fromView(locationState)
   const { status: partiesStatus, selectedParty } = useParties()
   const senderOrgNumber = selectedParty?.organizationNumber ?? ''
   const serviceState = useFileTransferService(serviceId, selectedParty?.organizationNumber)
@@ -154,15 +156,11 @@ function NewFileTransferPageContent({ resumeTransferId }: { resumeTransferId: st
   }
 
   const service = serviceState.service.resource
-
-  // Reachable by url even when the service detail page withholds the action.
-  if (serviceState.service.allowedRecipients.length === 0) {
-    return (
-      <div className="page">
-        <NoRecipientsNotice />
-      </div>
-    )
-  }
+  // Back leads to where the form was opened from. When nothing says where, that is the service.
+  const backPath = origin ?? servicePath(service.resourceId)
+  // The services list offers the action without knowing the recipients, so this page is where a
+  // party with no one to send to is told. It is shown in place of the form, with the same way back.
+  const hasRecipients = serviceState.service.allowedRecipients.length > 0
 
   const failedFields = newFileTransferFields.filter((field) => errors[field])
 
@@ -193,12 +191,13 @@ function NewFileTransferPageContent({ resumeTransferId }: { resumeTransferId: st
     } else {
       form.discardInterrupted()
     }
-    if (openedFromDrafts){
+    if (origin === PageRoutes.drafts) {
       navigate(PageRoutes.drafts, { replace: true })
       return
     }
     form.preFillNextForm()
-    navigate(newFileTransferPath(serviceId), { replace: true })
+    // The state is kept, so the empty form still leads back to where the first one was opened from.
+    navigate(newFileTransferPath(serviceId), { replace: true, state: locationState })
   }
   if (confirmingCancel && !cancellable) {
     setConfirmingCancel(false)
@@ -215,7 +214,7 @@ function NewFileTransferPageContent({ resumeTransferId }: { resumeTransferId: st
       color="company"
       backButton={{
         label: t('page.common.back'),
-        as: (props: LinkProps) => <Link {...props} to={servicePath(service.resourceId)} />,
+        as: (props: LinkProps) => <Link {...props} to={backPath} />,
       }}
     >
       <header className="new-transfer__header">
@@ -225,7 +224,9 @@ function NewFileTransferPageContent({ resumeTransferId }: { resumeTransferId: st
         <Paragraph data-size="sm">{service.name ?? service.resourceId}</Paragraph>
       </header>
 
-      {form.loading || resumable.status === 'loading' ? (
+      {!hasRecipients ? (
+        <NoRecipientsNotice />
+      ) : form.loading || resumable.status === 'loading' ? (
         <Spinner aria-label={t('page.service.loading_settings')} />
       ) : (
         <form

@@ -30,12 +30,17 @@ export function resumeUploadPath(serviceId: string, transferId: string) {
 }
 
 /**
- * Router state for a draft opened from the drafts list, so cancelling it goes back there.
+ * Router state naming the page a link was followed from, so the page it opens can lead back there.
+ * Arbeidsflate keeps the origin of a navigation the same way.
  */
-export const FROM_DRAFTS_STATE = { fromDrafts: true } as const
+export function fromViewState(path: string) {
+  return { fromView: path }
+}
 
-export function isFromDrafts(state: unknown): boolean {
-  return typeof state === 'object' && state !== null && (state as { fromDrafts?: unknown }).fromDrafts === true
+/** The page named by fromViewState, or undefined when the page was reached another way. */
+export function fromView(state: unknown): string | undefined {
+  const origin = typeof state === 'object' && state !== null ? (state as { fromView?: unknown }).fromView : undefined
+  return typeof origin === 'string' ? origin : undefined
 }
 
 export function historicalTransferPath(transferId: string) {
