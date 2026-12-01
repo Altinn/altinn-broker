@@ -26,7 +26,8 @@ public class CheckNotificationConditionHandler(
     [
         FileTransferStatus.Cancelled,
         FileTransferStatus.Purged,
-        FileTransferStatus.Failed
+        FileTransferStatus.Failed,
+        FileTransferStatus.AllConfirmedDownloaded
     ];
 
     public async Task<OneOf<CheckNotificationConditionResponse, Error>> Process(Guid notificationId, ClaimsPrincipal? user, CancellationToken cancellationToken)
