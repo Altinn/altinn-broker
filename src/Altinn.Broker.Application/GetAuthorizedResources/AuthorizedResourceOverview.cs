@@ -14,4 +14,9 @@ public class AuthorizedResourceOverview
     public bool IsOwned { get; set; }
     /// <summary>The user has publish on digdir-broker-administrasjon for the requested party.</summary>
     public bool HasConfigureAccess { get; set; }
+    /// <summary>
+    /// False when the requested party has no one to address on the resource: it has no access list,
+    /// and no required party other than the party itself. True does not promise recipients.
+    /// </summary>
+    public bool CanHaveRecipients { get; set; }
 }

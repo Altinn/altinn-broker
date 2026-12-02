@@ -79,7 +79,8 @@ public class AltinnResourceRegistryRepository : IAltinnResourceRepository
         return new AltinnResourceMetadata
         {
             Title = PickPreferredLanguage(altinnResourceResponse.Title),
-            ServiceOwnerName = GetNameOfResourceResponse(altinnResourceResponse)
+            ServiceOwnerName = GetNameOfResourceResponse(altinnResourceResponse),
+            AccessListEnabled = ParseAccessListEnabled(altinnResourceResponse.AccessListMode)
         };
     }
 
@@ -126,9 +127,14 @@ public class AltinnResourceRegistryRepository : IAltinnResourceRepository
             OrganizationNumber = organizationNumber,
             Title = PickPreferredLanguage(hit.Title),
             ServiceOwnerName = PickPreferredLanguage(authority.Name),
-            ResourceType = hit.ResourceType
+            ResourceType = hit.ResourceType,
+            AccessListEnabled = ParseAccessListEnabled(hit.AccessListMode)
         };
     }
+
+    /// <remarks>Null for a response without the field, so that "not said" is not read as "disabled".</remarks>
+    private static bool? ParseAccessListEnabled(string? accessListMode)
+        => accessListMode is null ? null : accessListMode is "Enabled";
 
     private async Task<GetResourceResponse?> GetResourceFromRegistry(string resourceId, CancellationToken cancellationToken)
     {

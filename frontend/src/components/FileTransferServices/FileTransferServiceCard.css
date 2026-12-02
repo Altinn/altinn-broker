@@ -1,5 +1,5 @@
-/* The text and the create link share a row while there is room for both. On a narrow screen the
-   link moves below the text instead of squeezing it. */
+/* The text has the tags and the create link beside it while there is room for them. On a narrow
+   screen they move below the text instead of squeezing it. */
 .file-transfer-service-card__main {
   flex: 1;
   min-width: 0;
@@ -13,13 +13,13 @@
   flex-basis: 20rem;
 }
 
-/* Up to three tags: on a narrow screen they move below the title instead of squeezing it. */
-.file-transfer-service-card .file-transfer-card__heading-row {
+/* The tags and the create link stay together on one line. The link moves below the tags when the
+   two do not fit beside each other. */
+.file-transfer-service-card__aside {
+  display: flex;
   flex-wrap: wrap;
-}
-
-.file-transfer-service-card .file-transfer-card__title {
-  flex-basis: 16rem;
+  align-items: center;
+  gap: 0.75rem 1rem;
 }
 
 /* The title is what makes the card clickable, and keeps the look it has in the file transfer lists.

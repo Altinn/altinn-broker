@@ -11,4 +11,6 @@ public sealed class AltinnResourceSearchHit
     public string? Title { get; init; }
     public string? ServiceOwnerName { get; init; }
     public string? ResourceType { get; init; }
+    /// <summary>Whether the resource limits its parties to its access lists. Null when the registry did not say.</summary>
+    public bool? AccessListEnabled { get; init; }
 }

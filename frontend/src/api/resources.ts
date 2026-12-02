@@ -19,6 +19,11 @@ export type AuthorizedResource = {
   isOwned: boolean
   /** The user has access action on digdir-broker-administrasjon for the selected party. */
   hasConfigureAccess: boolean
+  /**
+   * False when the party has no one to send to on the service: it has no access list, and no required
+   * party other than the party itself. Missing from an API that does not send it yet.
+   */
+  canHaveRecipients?: boolean
 }
 
 export function fetchAuthorizedResources(party: string): Promise<AuthorizedResource[]> {

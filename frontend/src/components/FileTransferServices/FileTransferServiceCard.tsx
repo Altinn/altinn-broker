@@ -27,6 +27,9 @@ export function FileTransferServiceCard({ service, locked = false }: FileTransfe
   const owner = service.serviceOwnerName
     ? t('page.common.owned_by', { name: service.serviceOwnerName })
     : t('page.common.unknown_owner')
+  // Withheld when the service has no one to send to, as on the service detail page. The list only
+  // knows when there can be none at all, so the form still has to say so in the cases it misses.
+  const canCreate = service.canSend && !locked && service.canHaveRecipients !== false
 
   // A link cannot hold another link, so the card is not one itself. The title is the link, and Card
   // sends it the clicks that land anywhere else on the card but on the create link.
@@ -37,52 +40,52 @@ export function FileTransferServiceCard({ service, locked = false }: FileTransfe
     >
       <div className="file-transfer-service-card__main">
         <div className="file-transfer-card__content">
-          <div className="file-transfer-card__heading-row">
-            <Heading level={2} data-size="xs" className="file-transfer-card__title">
-              {locked ? (
-                name
-              ) : (
-                <Link id={titleId} className="ds-focus" to={servicePath(service.resourceId)}>
-                  {name}
-                </Link>
-              )}
-            </Heading>
-            <div className="file-transfer-service-card__tags">
-              {service.isOwned && (
-                <Tag data-color="accent" data-size="sm">
-                  {t('page.services.service_owner')}
-                </Tag>
-              )}
-              {service.canSend && (
-                <Tag data-color="accent" data-size="sm">
-                  {t('page.services.can_send')}
-                </Tag>
-              )}
-              {service.canReceive && (
-                <Tag data-color="neutral" data-size="sm">
-                  {t('page.services.can_receive')}
-                </Tag>
-              )}
-            </div>
-          </div>
+          <Heading level={2} data-size="xs" className="file-transfer-card__title">
+            {locked ? (
+              name
+            ) : (
+              <Link id={titleId} className="ds-focus" to={servicePath(service.resourceId)}>
+                {name}
+              </Link>
+            )}
+          </Heading>
           <Paragraph data-size="sm" className="file-transfer-card__party">
             {locked ? t('page.services.provision_pending_resource') : owner}
           </Paragraph>
         </div>
-        {service.canSend && !locked && (
-          // Named with the service as well, so the create links can be told apart when read out of context.
-          <Button asChild variant="secondary" data-size="sm">
-            <Link
-              id={createId}
-              aria-labelledby={`${createId} ${titleId}`}
-              to={newFileTransferPath(service.resourceId)}
-              state={fromViewState(PageRoutes.services)}
-            >
-              <PlusIcon aria-hidden />
-              {t('page.service.create')}
-            </Link>
-          </Button>
-        )}
+        <div className="file-transfer-service-card__aside">
+          <div className="file-transfer-service-card__tags">
+            {service.isOwned && (
+              <Tag data-color="accent" data-size="sm">
+                {t('page.services.service_owner')}
+              </Tag>
+            )}
+            {service.canSend && (
+              <Tag data-color="accent" data-size="sm">
+                {t('page.services.can_send')}
+              </Tag>
+            )}
+            {service.canReceive && (
+              <Tag data-color="neutral" data-size="sm">
+                {t('page.services.can_receive')}
+              </Tag>
+            )}
+          </div>
+          {canCreate && (
+            // Named with the service as well, so the create links can be told apart when read out of context.
+            <Button asChild variant="secondary" data-size="sm">
+              <Link
+                id={createId}
+                aria-labelledby={`${createId} ${titleId}`}
+                to={newFileTransferPath(service.resourceId)}
+                state={fromViewState(PageRoutes.services)}
+              >
+                <PlusIcon aria-hidden />
+                {t('page.service.create')}
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
       <span className="file-transfer-card__chevron" aria-hidden="true">
         ›
