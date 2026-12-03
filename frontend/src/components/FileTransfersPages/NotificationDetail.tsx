@@ -37,19 +37,19 @@ function NotificationDescription({ transferDetails }: NotificationDetailProps) {
   }
 
   const isPublished = Boolean(transferDetails.published)
-  const statuses: RecipientStatus[] = (transferDetails.recipients ?? []).flatMap(({ recipient, recipientName, notification }) =>
-    notification
-      ? [{
-          recipient,
-          recipientName,
-          tag: getNotificationStatusDisplay(notification, isPublished, t),
-          details: [
-            notification.reminder ? formatReminderStatus(notification.reminder, t) : undefined,
-            formatCustomRecipientCount(notification, t),
-          ],
-        }]
-      : [],
-  )
+  const statuses: RecipientStatus[] = (transferDetails.recipients ?? []).flatMap(({ recipient, recipientName, notification, download }) => {
+    if (!notification) return []
+    const downloadConfirmed = download?.status === 'DownloadConfirmed'
+    return [{
+      recipient,
+      recipientName,
+      tag: getNotificationStatusDisplay(notification, isPublished, downloadConfirmed, t),
+      details: [
+        notification.reminder ? formatReminderStatus(notification.reminder, downloadConfirmed, t) : undefined,
+        formatCustomRecipientCount(notification, t),
+      ],
+    }]
+  })
   if (statuses.length === 0) {
     return <>{t('page.detail.notification_ordered')}</>
   }
