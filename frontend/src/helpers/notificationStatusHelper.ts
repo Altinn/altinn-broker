@@ -6,10 +6,14 @@ import { formatDateTime } from './dateTimeHelper'
 /**
  * How far the notification to one recipient has come. A notification is only ordered once the file is published,
  * so a pending one on an unpublished transfer is simply waiting for the file.
+ * ConditionNotMet means Broker told Altinn Notifications not to send it. That is either because the recipient has
+ * confirmed the download, or because the file is no longer available (in practice: expired and purged), so the
+ * recipient's own download status decides which one to show.
  */
 export function getNotificationStatusDisplay(
   notification: RecipientNotificationDetail,
   isPublished: boolean,
+  downloadConfirmed: boolean,
   t: TFunction,
 ): RecipientStatusTag {
   switch (notification.status) {
@@ -30,13 +34,18 @@ export function getNotificationStatusDisplay(
     case 'NotDelivered':
       return { label: t('page.detail.notification_rejected'), color: 'danger' }
     case 'ConditionNotMet':
-      return { label: t('page.detail.notification_condition_not_met'), color: 'neutral' }
+      return {
+        label: downloadConfirmed
+          ? t('page.detail.notification_condition_not_met')
+          : t('page.detail.notification_condition_not_met_unavailable'),
+        color: 'neutral',
+      }
     case 'OrderUnconfirmed':
       return { label: t('page.detail.notification_order_unconfirmed'), color: 'warning' }
   }
 }
 
-export function formatReminderStatus(reminder: NotificationReminderDetail, t: TFunction): string {
+export function formatReminderStatus(reminder: NotificationReminderDetail, downloadConfirmed: boolean, t: TFunction): string {
   const time = formatDateTime(reminder.time)
   switch (reminder.status) {
     case 'Pending':
@@ -48,7 +57,9 @@ export function formatReminderStatus(reminder: NotificationReminderDetail, t: TF
     case 'NotDelivered':
       return t('page.detail.reminder_rejected')
     case 'ConditionNotMet':
-      return t('page.detail.reminder_condition_not_met')
+      return downloadConfirmed
+        ? t('page.detail.reminder_condition_not_met')
+        : t('page.detail.reminder_condition_not_met_unavailable')
     case 'OrderUnconfirmed':
       return t('page.detail.reminder_order_unconfirmed')
   }
