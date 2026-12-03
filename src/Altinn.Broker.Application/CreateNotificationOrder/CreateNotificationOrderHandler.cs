@@ -46,7 +46,7 @@ public class CreateNotificationOrderHandler(
         var resolvedText = await ResolveNotificationText(cancellationToken);
         var orderTokens = await ResolveOrderTokenValues(request, cancellationToken);
         var fileTransferRecipients = await ResolveFileTransferRecipients(recipients, cancellationToken);
-        var requestedSendTime = DateTimeOffset.UtcNow;
+        var requestedSendTime = DateTimeOffset.UtcNow.AddMinutes(10);
         var createdCount = 0;
         for (var recipientIndex = 0; recipientIndex < recipients.Count; recipientIndex++)
         {
