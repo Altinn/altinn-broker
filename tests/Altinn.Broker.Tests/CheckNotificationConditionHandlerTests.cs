@@ -159,6 +159,7 @@ public class CheckNotificationConditionHandlerTests
     [InlineData(FileTransferStatus.Purged)]
     [InlineData(FileTransferStatus.Cancelled)]
     [InlineData(FileTransferStatus.Failed)]
+    [InlineData(FileTransferStatus.AllConfirmedDownloaded)]
     public async Task Process_WhenThereIsNoFileLeftToDownload_DoesNotSendTheNotification(FileTransferStatus status)
     {
         Assert.False(await SendNotification(NotificationForRecipient(), FileTransfer(status: status)));
