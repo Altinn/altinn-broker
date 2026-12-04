@@ -1,14 +1,10 @@
-import { List } from '@altinn/altinn-components'
+import { Heading, List } from '@altinn/altinn-components'
 import { useTranslation } from 'react-i18next'
 import { DetailField } from '../DetailField'
-import { formatFileSize } from '../../helpers/fileSizeHelper'
 import { formatOrganizationDisplay } from '../../helpers/orgIdentifierHelper'
-import { formatFileTransferStatusMessage } from '../../helpers/fileTransferStatusHelper'
 // import { i18n } from '../../i18n/config'
-import type { FileTransferDetails, RecipientDetail } from '../../api/fileTransferDetail'
+import type { FileTransferDetails } from '../../api/fileTransferDetail'
 import { formatDateTime } from '../../helpers/dateTimeHelper'
-import { NotificationDetail } from './NotificationDetail'
-import { DownloadDetail } from './DownloadDetail'
 
 /** A missing checksum means Broker is still calculating it after upload. */
 // function formatChecksum(checksum: string | null | undefined, algorithm: string | null | undefined): string {
@@ -22,43 +18,69 @@ import { DownloadDetail } from './DownloadDetail'
 
 type FileTransferDetailListProps = {
   transferDetails: FileTransferDetails
+  /** The header shows the deadline while it applies. Otherwise it is listed here. */
+  deadlineInHeader: boolean
 }
 
-export function FileTransferDetailList({ transferDetails }: FileTransferDetailListProps) {
+/** The "Detaljer" section: what is left once the header has shown the file, its status and who it goes between. */
+export function FileTransferDetailList({ transferDetails, deadlineInHeader }: FileTransferDetailListProps) {
   const { t } = useTranslation()
+  const ownDownload = transferDetails.isSender
+    ? undefined
+    : transferDetails.recipients?.find(({ download }) => download)?.download
+  const service = [
+    transferDetails.resourceName,
+    transferDetails.serviceOwner && t('page.common.owned_by', { name: transferDetails.serviceOwner }),
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
-    <List className="data-list">
-      <DetailField label={t('page.service.title')} value={transferDetails.resourceName} />
-      <DetailField label={t('page.detail.file_name')} value={transferDetails.fileName} />
-      <DetailField label={t('page.detail.transfer_id')} value={transferDetails.fileTransferId} />
-      <DetailField label={t('page.common.reference')} value={transferDetails.sendersFileTransferReference} />
-      <DetailField
-        label={t('page.common.sender')}
-        value={transferDetails.sender && formatOrganizationDisplay(transferDetails.senderName ?? transferDetails.sender, transferDetails.sender)}
-      />
-      <DetailField
-        label={(transferDetails.recipients?.length ?? 0) > 1 ? t('page.common.recipients') : t('page.common.recipient')}
-        value={(transferDetails.recipients ?? [])
-          .map((recipient: RecipientDetail) => formatOrganizationDisplay(recipient.recipientName ?? recipient.recipient, recipient.recipient))
-          .join(', ')}
-      />
-      <NotificationDetail transferDetails={transferDetails} />
-      <DownloadDetail transferDetails={transferDetails} />
-      <DetailField label={t('page.detail.created')} value={formatDateTime(transferDetails.created)} />
-      <DetailField label={t('page.detail.uploaded')} value={formatDateTime(transferDetails.published)} />
-      <DetailField label={t('page.detail.deadline')} value={formatDateTime(transferDetails.expirationTime)} />
-      <DetailField label={t('page.detail.file_size')} value={formatFileSize(transferDetails.fileTransferSize)} />
-      {/* Checksum hidden for now; restore by uncommenting.
-      <DetailField label={t('page.detail.checksum')} value={formatChecksum(transferDetails.checksum, transferDetails.checksumAlgorithm)} />
-      */}
-      <DetailField label={t('page.detail.virus_scanned')} value={transferDetails.useVirusScan ? t('page.detail.virus_done') : t('page.detail.virus_not_done')} />
-      <DetailField label={t('page.detail.metadata')} value={Object.entries(transferDetails.propertyList ?? {})
-        .map(([key, value]) => `${key}: ${value}`)
-        .join(', ') || t('page.detail.no_metadata')}/>
-      <DetailField
-        label={t('page.detail.status')}
-        value={formatFileTransferStatusMessage(transferDetails.status, transferDetails.actorDownloadStatus)}
-      />
-    </List>
+    <section className="transfer-section">
+      <Heading as="h2" size="lg">
+        {t('page.detail.details')}
+      </Heading>
+      <List size="sm" className="data-list">
+        <DetailField label={t('page.service.title')} value={service} />
+        <DetailField
+          label={t('page.common.sender')}
+          value={transferDetails.sender && formatOrganizationDisplay(transferDetails.senderName ?? transferDetails.sender, transferDetails.sender)}
+        />
+        <DetailField label={t('page.detail.transfer_id')} value={transferDetails.fileTransferId} />
+        <DetailField label={t('page.detail.created')} value={formatDateTime(transferDetails.created)} />
+        <DetailField label={t('page.detail.uploaded')} value={formatDateTime(transferDetails.published)} />
+        {!deadlineInHeader && (
+          <DetailField label={t('page.detail.deadline')} value={formatDateTime(transferDetails.expirationTime)} />
+        )}
+        {ownDownload?.confirmedAt && (
+          <DetailField label={t('page.detail.download_confirmed')} value={formatDateTime(ownDownload.confirmedAt)} />
+        )}
+        {/* Checksum hidden for now; restore by uncommenting.
+        <DetailField label={t('page.detail.checksum')} value={formatChecksum(transferDetails.checksum, transferDetails.checksumAlgorithm)} />
+        */}
+      </List>
+    </section>
+  )
+}
+
+/** The sender's own key-value pairs on the transfer, one row each like the details. Left out when there are none. */
+export function FileTransferMetadataList({ propertyList }: { propertyList?: Record<string, string> }) {
+  const { t } = useTranslation()
+  const entries = Object.entries(propertyList ?? {})
+  if (entries.length === 0) {
+    return null
+  }
+
+  return (
+    <section className="transfer-section">
+      <Heading as="h2" size="lg">
+        {t('page.detail.metadata')}
+      </Heading>
+      <List size="sm" className="data-list">
+        {entries.map(([key, value]) => (
+          <DetailField key={key} label={key} value={value} />
+        ))}
+      </List>
+    </section>
   )
 }

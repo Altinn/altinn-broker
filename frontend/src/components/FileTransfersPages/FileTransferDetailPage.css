@@ -1,0 +1,28 @@
+/* The panel altinn-components' DialogLayout gives a dialog in arbeidsflate, rounded like BrokerBox's other boxes. */
+.transfer-article {
+  background-color: var(--ds-color-background-default);
+  border-radius: 1rem;
+  box-shadow: var(--ds-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  padding: var(--ds-spacing-6);
+  row-gap: 1.5em;
+}
+
+@media (max-width: 1023px) {
+  .transfer-article {
+    padding-inline: var(--ds-spacing-4);
+  }
+}
+
+/* Pulls the borderless back button into the corner, as DialogLayout does. */
+.transfer-article__back {
+  display: flex;
+  margin: -0.75rem;
+}
+
+.transfer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
