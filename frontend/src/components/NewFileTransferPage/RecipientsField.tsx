@@ -59,7 +59,7 @@ export function RecipientsField({
         selected={selectedItems}
         onSelectedChange={(items) => onChange(items.map((item) => item.value))}
       >
-        <Suggestion.Input id={id} disabled={disabled} aria-invalid={error ? true : undefined} />
+        <Suggestion.Input id={id} disabled={disabled} aria-required aria-invalid={error ? true : undefined} />
         <Suggestion.Clear aria-label={t('page.recipients.clear')} />
         <Suggestion.List>
           <Suggestion.Empty>{t('page.recipients.empty')}</Suggestion.Empty>

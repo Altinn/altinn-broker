@@ -49,6 +49,7 @@ export function UploadFile({ id, file, maxFileSize, error, disabled, onChange }:
             id={id}
             type="file"
             disabled={disabled}
+            aria-required
             aria-invalid={error ? true : undefined}
             onChange={(event) => onChange(event.target.files?.[0] ?? null)}
           />

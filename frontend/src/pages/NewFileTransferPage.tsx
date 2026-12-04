@@ -264,6 +264,7 @@ function NewFileTransferPageContent({ resumeTransferId }: { resumeTransferId: st
                 <Input
                   id={fieldId('reference')}
                   value={values.reference}
+                  aria-required
                   aria-invalid={Boolean(errors.reference) || undefined}
                   maxLength={MAX_REFERENCE_LENGTH}
                   onChange={(event) => setValue('reference', event.target.value)}
