@@ -6,16 +6,16 @@ import { formatDateTime } from './dateTimeHelper'
 /** Only a confirmation says the recipient received the file; a started download may never have finished. */
 export function getDownloadStatusTag(download: RecipientDownloadDetail, t: TFunction): RecipientStatusTag {
   switch (download.status) {
-    case 'DownloadConfirmed': {
-      const confirmedAt = formatDateTime(download.confirmedAt)
-      return {
-        label: confirmedAt ? t('page.detail.download_confirmed_at', { time: confirmedAt }) : t('page.detail.download_confirmed'),
-        color: 'success',
-      }
-    }
+    case 'DownloadConfirmed':
+      return { label: t('page.detail.downloaded'), color: 'success' }
     case 'DownloadStarted':
-      return { label: t('page.detail.download_attempted'), color: 'warning' }
+      return { label: t('page.detail.download_started'), color: 'warning' }
     case 'Initialized':
       return { label: t('page.detail.not_downloaded'), color: 'neutral' }
   }
+}
+
+export function formatDownloadConfirmedTime(download: RecipientDownloadDetail, t: TFunction): string | undefined {
+  const time = download.status === 'DownloadConfirmed' ? formatDateTime(download.confirmedAt) : undefined
+  return time ? t('page.detail.downloaded_at', { time }) : undefined
 }

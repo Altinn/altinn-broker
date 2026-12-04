@@ -1,3 +1,4 @@
+import { DialogActions, type DialogActionButtonProps } from '@altinn/altinn-components'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
@@ -19,17 +20,17 @@ export function FileTransferActions({ transferDetails, onBehalfOf, onDownloadCon
   const { t } = useTranslation()
   const [isConfirming, setIsConfirming] = useState(false)
 
-  const isSender = transferDetails.isSender === true
+  const fileTransferId = transferDetails.fileTransferId
   const canConfirmDownload = transferDetails.actorDownloadStatus === 'DownloadStarted'
-  const isDownloadConfirmed = transferDetails.actorDownloadStatus === 'DownloadConfirmed'
+  const hasDownloaded = canConfirmDownload || transferDetails.actorDownloadStatus === 'DownloadConfirmed'
 
   async function handleConfirmDownload() {
-    if (!transferDetails.fileTransferId) {
+    if (!fileTransferId) {
       return
     }
     setIsConfirming(true)
     try {
-      await confirmFileTransferDownload(transferDetails.fileTransferId, onBehalfOf)
+      await confirmFileTransferDownload(fileTransferId, onBehalfOf)
       onDownloadConfirmed?.()
     } catch (error) {
       console.error('Error confirming download:', error)
@@ -49,39 +50,26 @@ export function FileTransferActions({ transferDetails, onBehalfOf, onDownloadCon
     }, REFRESH_AFTER_DOWNLOAD_START_DELAY_MS)
   }
 
-  return (
-    <>
-      {(!isSender || canConfirmDownload || isDownloadConfirmed) && (
-        <div className="action-row">
-          {!isSender && transferDetails.fileTransferId && (
-            <a
-              className="button"
-              href={getFileTransferDownloadUrl(transferDetails.fileTransferId, onBehalfOf)}
-              onClick={handleStartDownloadClick}
-            >
-              {t('page.detail.start_download')}
-            </a>
-          )}
-          {canConfirmDownload && (
-            <button type="button" className="button" disabled={isConfirming} onClick={handleConfirmDownload}>
-              {t('page.detail.confirm_download')}
-            </button>
-          )}
-          {isDownloadConfirmed && (
-            <button type="button" className="button" disabled>
-              {t('page.detail.download_confirmed')}
-            </button>
-          )}
-        </div>
-      )}
+  const actions: DialogActionButtonProps[] = []
+  if (!transferDetails.isSender && fileTransferId) {
+    actions.push({
+      id: 'download',
+      label: t('page.detail.start_download'),
+      priority: hasDownloaded ? 'secondary' : 'primary',
+      as: 'a',
+      href: getFileTransferDownloadUrl(fileTransferId, onBehalfOf),
+      onClick: handleStartDownloadClick,
+    })
+  }
+  if (canConfirmDownload) {
+    actions.push({
+      id: 'confirm',
+      label: t('page.detail.confirm_download'),
+      priority: 'primary',
+      disabled: isConfirming,
+      onClick: () => void handleConfirmDownload(),
+    })
+  }
 
-      {/* {isSender && (
-        <div className="action-row">
-          <button type="button" className="button">
-            Kanseller formidling
-          </button>
-        </div>
-      )} */}
-    </>
-  )
+  return <DialogActions items={actions} />
 }

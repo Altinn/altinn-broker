@@ -1,0 +1,20 @@
+/* Spaced like altinn-components' DialogHeader. */
+.transfer-header {
+  display: flex;
+  flex-direction: column;
+  row-gap: 0.75rem;
+}
+
+.transfer-header__title {
+  align-items: flex-start;
+  display: flex;
+  gap: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+/* As tall as the title's first line, so it stays beside it when a long file name wraps. */
+.transfer-header__icon {
+  flex-shrink: 0;
+  height: 1.3em;
+  width: 1.3em;
+}

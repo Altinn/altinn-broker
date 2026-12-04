@@ -1,4 +1,5 @@
-import { ListItem } from '@altinn/altinn-components'
+import { SettingsItem } from '@altinn/altinn-components'
+import { useTranslation } from 'react-i18next'
 import './DetailField.css'
 
 type DetailFieldProps = {
@@ -7,13 +8,6 @@ type DetailFieldProps = {
 }
 
 export function DetailField({ label, value }: DetailFieldProps) {
-  return (
-    <ListItem
-      className="data-list-item"
-      shadow="none"
-      interactive={false}
-      title={label}
-      description={value}
-    />
-  )
+  const { t } = useTranslation()
+  return <SettingsItem id={label} title={label} value={value || t('page.common.not_set')} />
 }

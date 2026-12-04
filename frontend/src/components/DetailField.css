@@ -1,28 +1,20 @@
+/* SettingsItem pads its text in from the edge, so the list is pulled out to line the labels up with the heading above. */
 ul.data-list {
-  --dsc-spacing: 0;
-  background: #fff;
-  border-radius: 0.75rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  overflow: hidden;
-  padding: 0 0.5rem;
+  margin-inline: -0.5rem;
 }
-
-ul.data-list li.data-list-item {
+ul.data-list li {
   overflow-wrap: anywhere;
-  --dsc-item-my: 0;
-  --dsc-item-px: 1.5rem;
-  --dsc-item-py: 1rem;
-  background: transparent;
-  border-radius: 0;
-  border-bottom: 1px solid #e9eaec;
 }
-
-ul.data-list li.data-list-item,
-ul.data-list li.data-list-item * {
+ul.data-list li,
+ul.data-list li * {
   -webkit-user-select: text;
   user-select: text;
 }
 
-ul.data-list li.data-list-item:last-child {
-  border-bottom: none;
+/* SettingsItem cuts a value off after two lines, and a file name or the metadata can be longer. */
+ul.data-list [data-max-rows] {
+  display: block;
+  -webkit-line-clamp: none;
+  line-clamp: none;
+  overflow: visible;
 }
