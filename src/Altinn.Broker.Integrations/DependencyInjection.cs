@@ -7,6 +7,7 @@ using Altinn.Broker.Core.Options;
 using Altinn.Broker.Core.Repositories;
 using Altinn.Broker.Core.Services;
 using Altinn.Broker.Integrations.Altinn.AccessManagement;
+using Altinn.Broker.Integrations.Altinn.Organizations;
 using Altinn.Broker.Integrations.Altinn.Authorization;
 using Altinn.Broker.Integrations.Altinn.Events;
 using Altinn.Broker.Integrations.Altinn.Notifications;
@@ -32,6 +33,7 @@ using Xtensible.TusDotNet.Azure;
 using Altinn.Broker.Integrations.Slack;
 using Slack.Webhooks;
 using Altinn.Broker.Core.Helpers;
+using Altinn.Broker.Integrations.Redis;
 
 namespace Altinn.Broker.Integrations;
 public static class DependencyInjection
@@ -90,6 +92,8 @@ public static class DependencyInjection
         services.AddHttpClient<IAltinnAccessManagementService, AltinnAccessManagementService>((client) => client.BaseAddress = new Uri(altinnOptions.PlatformGatewayUrl))
             .AddStandardRetryPolicy();
         services.AddHttpClient<IAltinnProfileService, AltinnProfileService>((client) => client.BaseAddress = new Uri(altinnOptions.PlatformGatewayUrl))
+            .AddStandardRetryPolicy();
+        services.AddHttpClient<IAltinnOrganizationCatalog, AltinnOrganizationCatalog>()
             .AddStandardRetryPolicy();
 
         var generalSettings = new GeneralSettings();
@@ -150,6 +154,14 @@ public static class DependencyInjection
         services.AddSingleton<ITusPartialUploadLookup, TusPartialUploadLookup>();
         services.AddSingleton<IUploadPlanStore, UploadPlanStore>();
         services.AddSingleton<ITusUploadProgressReader, TusUploadProgressReader>();
+        services.AddSingleton<IEligiblePartyStore>(serviceProvider =>
+        {
+            var multiplexer = serviceProvider.GetService<IConnectionMultiplexer>();
+            var logger = serviceProvider.GetRequiredService<ILogger<RedisEligiblePartyStore>>();
+            return multiplexer is not null
+                ? new RedisEligiblePartyStore(multiplexer, logger)
+                : new InMemoryEligiblePartyStore();
+        });
 
     }
 }
