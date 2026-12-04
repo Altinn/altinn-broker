@@ -16,4 +16,7 @@ internal class SearchResourceResponse
 
     [JsonPropertyName("resourceType")]
     public string? ResourceType { get; set; }
+
+    [JsonPropertyName("accessListMode")]
+    public string? AccessListMode { get; set; }
 }

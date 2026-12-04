@@ -185,7 +185,8 @@ public class ResourceController : Controller
                 CanPublish = resource.CanPublish,
                 IsServiceOwner = resource.IsServiceOwner,
                 IsOwned = resource.IsOwned,
-                HasConfigureAccess = resource.HasConfigureAccess
+                HasConfigureAccess = resource.HasConfigureAccess,
+                CanHaveRecipients = resource.CanHaveRecipients
             }).ToList()),
             Problem
         );

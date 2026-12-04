@@ -60,6 +60,42 @@ public class AltinnResourceRegistryRepositoryTests
             repository.GetAccessListOfResource("test-resource", "991825827"));
     }
 
+    [Fact]
+    public async Task SearchResourcesByType_ReadsWhetherTheAccessListIsEnabled()
+    {
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = JsonContent.Create(new[]
+                {
+                    SearchHit("with-access-list", accessListMode: "Enabled"),
+                    SearchHit("without-access-list", accessListMode: "Disabled"),
+                    SearchHit("mode-not-given", accessListMode: null)
+                })
+            }));
+        var repository = CreateRepository(httpClient);
+
+        var hits = await repository.SearchResourcesByType("BrokerService");
+
+        Assert.True(hits.Single(hit => hit.Id == "with-access-list").AccessListEnabled);
+        Assert.False(hits.Single(hit => hit.Id == "without-access-list").AccessListEnabled);
+        Assert.Null(hits.Single(hit => hit.Id == "mode-not-given").AccessListEnabled);
+    }
+
+    private static object SearchHit(string identifier, string? accessListMode) => new
+    {
+        identifier,
+        title = new Dictionary<string, string> { ["nb"] = identifier },
+        hasCompetentAuthority = new
+        {
+            organization = "991825827",
+            orgcode = "digdir",
+            name = new Dictionary<string, string> { ["nb"] = "Digitaliseringsdirektoratet" }
+        },
+        resourceType = "BrokerService",
+        accessListMode
+    };
+
     private static AltinnResourceRegistryRepository CreateRepository(HttpClient httpClient)
     {
         var options = Options.Create(new AltinnOptions
