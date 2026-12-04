@@ -1,10 +1,49 @@
-/* Up to three tags: on a narrow screen they move below the title instead of squeezing it. */
-.file-transfer-service-card .file-transfer-card__heading-row {
+/* The text has the tags and the create link beside it while there is room for them. On a narrow
+   screen they move below the text instead of squeezing it. */
+.file-transfer-service-card__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
 }
 
-.file-transfer-service-card .file-transfer-card__title {
-  flex-basis: 16rem;
+.file-transfer-service-card__main .file-transfer-card__content {
+  flex-basis: 20rem;
+}
+
+/* The tags and the create link stay together on one line. The link moves below the tags when the
+   two do not fit beside each other. */
+.file-transfer-service-card__aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+}
+
+/* The title is what makes the card clickable, and keeps the look it has in the file transfer lists.
+   It is one box, so the focus ring around a title on several lines is a rectangle. */
+.file-transfer-service-card .file-transfer-card__title a {
+  display: inline-block;
+  color: inherit;
+  text-decoration: none;
+}
+
+/* A pointer over the card frames it, the way altinn-components frames a list item, instead of giving
+   it the background Designsystemet has for clickable cards. The frame is there only while a click
+   opens the service, so not over the create link. */
+.file-transfer-service-card {
+  --dsc-card-background--hover: var(--dsc-card-background);
+  --dsc-card-background--active: var(--dsc-card-background);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .file-transfer-service-card:has(.\:click-delegate-hover) {
+    outline: 3px solid var(--ds-color-base-default);
+    /* Drawn over the card's own border, so the frame has one colour. */
+    outline-offset: calc(var(--dsc-card-border-width) * -1);
+  }
 }
 
 .file-transfer-service-card__tags {
