@@ -1,9 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { Link, type LinkProps, useNavigate, useParams } from 'react-router-dom'
-import { Button, List, ListItem } from '@altinn/altinn-components'
+import { Button, ButtonIcon, ButtonLabel } from '@altinn/altinn-components'
 import { useEffect, useRef, useState } from 'react'
-import { FileTransferDetailList } from './FileTransferDetailList'
+import { FileTransferDetailList, FileTransferMetadataList } from './FileTransferDetailList'
 import { FileTransferActions } from './FileTransferActions'
+import { FileTransferHeader } from './FileTransferHeader'
+import { RecipientsDetail } from './RecipientsDetail'
+import './FileTransferDetailPage.css'
 import { getFileTransferDetails, type FileTransferDetails } from '../../api/fileTransferDetail'
 import { ApiError } from '../../api/client'
 import { useParties } from '../../parties/PartiesContext'
@@ -88,26 +91,15 @@ export function FileTransferDetailPage({ backPath, showActions = false }: FileTr
 
   return (
     <div className="page">
-      <div className="page-actions">
-        <Button as={(props: LinkProps) => <Link {...props} to={backPath} />} variant="secondary" size="sm">
-          <ArrowUndoIcon aria-hidden />
-          {t('page.common.back')}
-        </Button>
-      </div>
+      <article className="transfer-article">
+        <nav className="transfer-article__back">
+          <Button size="sm" variant="ghost" as={(props: LinkProps) => <Link {...props} to={backPath} />}>
+            <ButtonIcon icon={ArrowUndoIcon} />
+            <ButtonLabel>{t('page.common.back')}</ButtonLabel>
+          </Button>
+        </nav>
 
-      <section className="page-section">
-        <div>{t('page.detail.name_and_owner')}</div>
-        <List className="service-owner-list">
-          <ListItem
-            className="service-owner-list-item"
-            icon={{ name: transferDetails.serviceOwner ?? transferDetails.resourceName ?? '', type: 'company' }}
-            title={transferDetails.resourceName}
-            interactive={false}
-            description={transferDetails.serviceOwner}
-          />
-        </List>
-
-        <FileTransferDetailList transferDetails={transferDetails} />
+        <FileTransferHeader transferDetails={transferDetails} showDeadline={showActions} />
 
         {showActions && (
           <FileTransferActions
@@ -117,7 +109,10 @@ export function FileTransferDetailPage({ backPath, showActions = false }: FileTr
             onDownloadStarted={loadTransferDetails}
           />
         )}
-      </section>
+        {transferDetails.isSender && <RecipientsDetail transferDetails={transferDetails} />}
+        <FileTransferDetailList transferDetails={transferDetails} deadlineInHeader={showActions} />
+        <FileTransferMetadataList propertyList={transferDetails.propertyList} />
+      </article>
     </div>
   )
 }

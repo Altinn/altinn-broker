@@ -32,7 +32,7 @@ export function ServiceDetails({
 
   return (
     <div className="page">
-      <nav className="service-detail__back">
+      <nav className="page-back">
         <Button size="sm" variant="ghost" as={linkTo(PageRoutes.services)}>
           <ButtonIcon icon={ArrowUndoIcon} />
           <ButtonLabel>{t('page.common.back')}</ButtonLabel>
@@ -40,10 +40,10 @@ export function ServiceDetails({
       </nav>
 
       <section className="page-section">
-        <Heading as="h1" size="md" className="service-detail__heading">
+        <Heading as="h1" size="md" className="section-heading">
           {t('page.service.title')}
         </Heading>
-        <List className="service-detail__resource">
+        <List className="resource-summary">
           <ResourceListItem
             id={resource.resourceId}
             resourceName={resource.name ?? resource.resourceId}
@@ -79,7 +79,7 @@ export function ServiceDetails({
       )}
 
       <section className="page-section">
-        <Heading as="h2" size="sm" className="service-detail__heading">
+        <Heading as="h2" size="sm" className="section-heading">
           {t('page.service.settings')}
         </Heading>
         <ResourceConfigurationList
@@ -101,10 +101,10 @@ export function LoadingServiceDetails() {
   return (
     <div className="page">
       <section className="page-section">
-        <Heading as="h1" size="md" className="service-detail__heading">
+        <Heading as="h1" size="md" className="section-heading">
           {t('page.service.title')}
         </Heading>
-        <List className="service-detail__resource">
+        <List className="resource-summary">
           <ResourceListItem
             id="laster-formidlingstjeneste"
             resourceName={t('page.services.loading_name')}

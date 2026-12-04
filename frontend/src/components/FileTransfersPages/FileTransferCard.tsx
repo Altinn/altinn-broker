@@ -2,11 +2,11 @@ import { Card, Heading, Paragraph, Tag } from '@digdir/designsystemet-react'
 import { useTranslation } from 'react-i18next'
 import {
   DialogMetadata,
-  Tooltip,
   type DialogMetadataDueAtProps,
   type DialogStatusProps,
 } from '@altinn/altinn-components'
 import { Link } from 'react-router-dom'
+import { OtherRecipients } from './OtherRecipients'
 import './FileTransferCard.css'
 
 type FileTransferCardProps = {
@@ -34,9 +34,7 @@ export function FileTransferCard({
   to,
 }: FileTransferCardProps) {
   const { t } = useTranslation()
-  const otherRecipientCount = recipients.length - 1
   const visibleRecipient = isSender ? (recipients[0] ?? '') : currentActorName
-  const hasOtherRecipients = otherRecipientCount > 0
   const otherRecipients = isSender
     ? recipients.slice(1)
     : (() => {
@@ -61,15 +59,8 @@ export function FileTransferCard({
           </Paragraph>
           <Paragraph data-size="sm" className="file-transfer-card__party">
             {t('page.list.recipient_line', { name: visibleRecipient })}
-            {hasOtherRecipients && (
-              <Tooltip content={otherRecipients.join('\n')}>
-                <span className="file-transfer-card__counterparty-extra" tabIndex={0}>
-                  {otherRecipientCount === 1
-                    ? t('page.list.other_one', { count: otherRecipientCount })
-                    : t('page.list.other_many', { count: otherRecipientCount })}
-                </span>
-              </Tooltip>
-            )}
+            {otherRecipients.length > 0 && ' '}
+            <OtherRecipients names={otherRecipients} />
           </Paragraph>
           {(status || deadline) && (
             <DialogMetadata
