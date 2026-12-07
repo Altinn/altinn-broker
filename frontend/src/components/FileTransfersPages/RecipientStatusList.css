@@ -1,22 +1,64 @@
-ul.recipient-status-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+/* The inline padding matches SettingsItem's, so the names line up with the detail list. The list is pulled out by
+   as much, so they also line up with the section heading and a row's hover reaches past them. */
+ul.recipient-row-list {
+  --recipient-row-px: 0.5rem;
+  --recipient-chevron-gap: var(--ds-size-4);
+  border-top: var(--ds-border-width-default) solid var(--ds-color-border-subtle);
   list-style: none;
-  margin: 0;
-  /* Keeps the last recipient's tag off the divider below when no detail line follows it. */
-  padding: 0 0 0.5rem;
+  margin: 0 calc(-1 * var(--recipient-row-px));
+  padding: 0;
 }
 
-.recipient-status-list__recipient {
-  display: flex;
-  flex-direction: column;
-  gap: 0.25rem;
+/* A line above the first row and under every row, so even a lone recipient is framed as a row that can be opened. */
+ul.recipient-row-list > li {
+  border-bottom: var(--ds-border-width-default) solid var(--ds-color-border-subtle);
 }
 
-.recipient-status-list__heading {
+ul.recipient-row-list > li > * {
+  border-block: 0;
+}
+
+ul.recipient-row-list .ds-details {
+  --dsc-details-icon-gap: var(--recipient-chevron-gap);
+  --dsc-details-padding: var(--ds-size-2) var(--recipient-row-px);
+}
+
+/* Puts the Details chevron after the tags. */
+ul.recipient-row-list .ds-details > summary::before {
+  order: 1;
+}
+
+.recipient-row__summary {
   align-items: center;
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: var(--ds-size-2) var(--ds-size-4);
+  justify-content: space-between;
+  min-width: 0;
+}
+
+/* Matches the Details summary, with room for its chevron so the tags line up with the rows that open. */
+.recipient-row__static {
+  align-items: center;
+  display: flex;
+  min-height: var(--ds-size-14);
+  padding: var(--ds-size-2) calc(var(--recipient-row-px) + var(--ds-icon-size) + var(--recipient-chevron-gap))
+    var(--ds-size-2) var(--recipient-row-px);
+}
+
+.recipient-row__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recipient-row__tags {
+  display: flex;
+  flex-shrink: 0;
+  gap: var(--ds-size-2);
+}
+
+.recipient-row__details {
+  color: var(--ds-color-neutral-text-subtle);
+  margin-inline: var(--recipient-row-px);
 }

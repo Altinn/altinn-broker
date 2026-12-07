@@ -63,16 +63,19 @@ public class GetAuthorizedResourcesHandler(
             hit => new AltinnResourceMetadata
             {
                 Title = hit.Title,
-                ServiceOwnerName = hit.ServiceOwnerName
+                ServiceOwnerName = hit.ServiceOwnerName,
+                AccessListEnabled = hit.AccessListEnabled
             },
             StringComparer.Ordinal);
 
         // Local configured resources win for ownership; RR fills in BrokerServices not yet in Broker
         // (e.g. when the service owner is not configured in this environment yet).
         var serviceOwnerByResourceId = new Dictionary<string, string>(StringComparer.Ordinal);
+        var requiredPartyByResourceId = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (var resource in configuredResources)
         {
             serviceOwnerByResourceId[resource.Id] = resource.ServiceOwnerId.WithoutPrefix();
+            requiredPartyByResourceId[resource.Id] = resource.RequiredParty;
         }
         foreach (var hit in brokerServices)
         {
@@ -146,6 +149,7 @@ public class GetAuthorizedResourcesHandler(
                 : await GetResourceMetadata(authorized.ResourceId, cancellationToken);
             var ownedByParty = serviceOwnerByResourceId.TryGetValue(authorized.ResourceId, out var owner)
                 && owner == party;
+            requiredPartyByResourceId.TryGetValue(authorized.ResourceId, out var requiredParty);
             return new AuthorizedResourceOverview
             {
                 ResourceId = authorized.ResourceId,
@@ -156,13 +160,31 @@ public class GetAuthorizedResourcesHandler(
                 CanPublish = isRegisteredServiceOwner && hasGatekeeper && ownedByParty,
                 IsServiceOwner = isServiceOwner,
                 IsOwned = ownedByParty,
-                HasConfigureAccess = hasGatekeeper
+                HasConfigureAccess = hasGatekeeper,
+                CanHaveRecipients = MayHaveRecipients(metadata?.AccessListEnabled, requiredParty, party)
             };
         }));
 
         return overviews
             .OrderBy(overview => overview.Name ?? overview.ResourceId, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+    }
+
+    /// <remarks>
+    /// The rule of <see cref="GetAllowedRecipients.GetAllowedRecipientsHandler"/> without its registry
+    /// lookups: recipients are the members of the access lists, or the required party when that is
+    /// someone other than the sender. A resource with neither has no one to address. Not caught are
+    /// an access list that holds only the party itself, and a registry that did not say whether the
+    /// resource has one.
+    /// </remarks>
+    private static bool MayHaveRecipients(bool? accessListEnabled, string? requiredParty, string party)
+    {
+        if (accessListEnabled != false)
+        {
+            return true;
+        }
+
+        return !string.IsNullOrWhiteSpace(requiredParty) && requiredParty.WithoutPrefix() != party;
     }
 
     private async Task<IReadOnlyList<AltinnResourceSearchHit>> SearchBrokerServices(CancellationToken cancellationToken)

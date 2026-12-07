@@ -179,6 +179,8 @@ public class GetAuthorizedResourcesHandlerTests
         Assert.Null(resource.Name);
         Assert.Null(resource.ServiceOwnerName);
         Assert.True(resource.CanSend);
+        // Nothing says the resource lacks recipients, so sending is not withheld.
+        Assert.True(resource.CanHaveRecipients);
     }
 
     [Fact]
@@ -401,6 +403,86 @@ public class GetAuthorizedResourcesHandlerTests
         var resource = Assert.Single(result.AsT0);
         Assert.True(resource.CanPublish);
         Assert.True(resource.IsServiceOwner);
+    }
+
+    [Theory]
+    // Neither an access list nor a required party: no one to address.
+    [InlineData(false, null, false)]
+    // The party is itself the required party, which adds no recipient.
+    [InlineData(false, Party, false)]
+    [InlineData(false, $"0192:{Party}", false)]
+    // A required party other than the party is the recipient.
+    [InlineData(false, OtherOwner, true)]
+    // An access list may hold recipients, whatever the required party is.
+    [InlineData(true, null, true)]
+    [InlineData(true, Party, true)]
+    // The registry did not say whether there is an access list.
+    [InlineData(null, null, true)]
+    public async Task Process_TellsWhetherThePartyCanHaveRecipients(bool? accessListEnabled, string? requiredParty, bool expected)
+    {
+        await using var cache = TestHybridCacheFactory.CreateScope();
+        var resourceRepository = new Mock<IResourceRepository>();
+        resourceRepository
+            .Setup(repository => repository.GetResources(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new ResourceEntity { Id = "resource-owned", ServiceOwnerId = $"0192:{Party}", RequiredParty = requiredParty }]);
+        var authorizationService = new Mock<IAuthorizationService>();
+        authorizationService
+            .Setup(service => service.GetAuthorizedResources(It.IsAny<ClaimsPrincipal?>(), Party, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new AuthorizedResource { ResourceId = "resource-owned", CanSend = true }]);
+        var altinnResourceRepository = CreateAltinnResourceRepository();
+        SetupBrokerServiceSearch(altinnResourceRepository,
+            new AltinnResourceSearchHit
+            {
+                Id = "resource-owned",
+                OrganizationNumber = Party,
+                Title = "Eid tjeneste",
+                ResourceType = AltinnResourceTypes.BrokerService,
+                AccessListEnabled = accessListEnabled
+            });
+        var handler = CreateHandler(cache, resourceRepository, authorizationService, altinnResourceRepository, RegisteredServiceOwner(Party), CatalogContaining(Party));
+
+        var result = await handler.Process(new GetAuthorizedResourcesRequest { Party = Party }, CreateUser(), CancellationToken.None);
+
+        Assert.True(result.IsT0);
+        var resource = Assert.Single(result.AsT0);
+        Assert.True(resource.CanSend);
+        Assert.Equal(expected, resource.CanHaveRecipients);
+    }
+
+    [Fact]
+    public async Task Process_ReadsTheAccessListFromTheRegistryForAResourceTheSearchDidNotReturn()
+    {
+        await using var cache = TestHybridCacheFactory.CreateScope();
+        var resourceRepository = CreateResourceRepository((Id: "resource-owned", Owner: Party));
+        var authorizationService = new Mock<IAuthorizationService>();
+        authorizationService
+            .Setup(service => service.GetAuthorizedResources(It.IsAny<ClaimsPrincipal?>(), Party, It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new AuthorizedResource { ResourceId = "resource-owned", CanSend = true }]);
+        var altinnResourceRepository = CreateAltinnResourceRepository();
+        altinnResourceRepository
+            .Setup(repository => repository.GetResourceMetadata("resource-owned", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AltinnResourceMetadata { Title = "Eid tjeneste", AccessListEnabled = false });
+        var handler = CreateHandler(cache, resourceRepository, authorizationService, altinnResourceRepository, RegisteredServiceOwner(Party), CatalogContaining(Party));
+
+        var result = await handler.Process(new GetAuthorizedResourcesRequest { Party = Party }, CreateUser(), CancellationToken.None);
+
+        Assert.True(result.IsT0);
+        var resource = Assert.Single(result.AsT0);
+        Assert.False(resource.CanHaveRecipients);
+    }
+
+    private static Mock<IServiceOwnerRepository> RegisteredServiceOwner(string organizationNumber)
+    {
+        var serviceOwnerRepository = new Mock<IServiceOwnerRepository>();
+        serviceOwnerRepository
+            .Setup(repository => repository.GetServiceOwner($"0192:{organizationNumber}"))
+            .ReturnsAsync(new ServiceOwnerEntity
+            {
+                Id = $"0192:{organizationNumber}",
+                Name = "Test owner",
+                StorageProviders = []
+            });
+        return serviceOwnerRepository;
     }
 
     private static GetAuthorizedResourcesHandler CreateHandler(

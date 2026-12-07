@@ -1,4 +1,5 @@
 import type { DialogStatusProps } from '@altinn/altinn-components'
+import type { FileTransferDetails } from '../api/fileTransferDetail'
 import type { FileTransferSummary } from '../api/fileTransferSummary'
 import { i18n } from '../i18n/config'
 
@@ -50,29 +51,24 @@ function getEndedListStatus(extendedStatusLabel: string): FileTransferListStatus
   return { status: { value: 'completed', label: i18n.t('page.status.ended') }, extendedStatusLabel }
 }
 
-/** Maps the backend's `status` field to the message shown in the transfer's status detail row. */
-export function formatFileTransferStatusMessage(
-  status: string | undefined,
-  actorDownloadStatus?: string | null,
-): string {
+export function getFileTransferDetailStatus(
+  details: Pick<FileTransferDetails, 'status' | 'published' | 'actorDownloadStatus'>,
+): FileTransferListStatus | undefined {
+  return getFileTransferListStatus({
+    fileTransferStatus: mapDetailStatusToFileTransferStatus(details.status, Boolean(details.published)),
+    actorDownloadStatus: details.actorDownloadStatus ?? null,
+  })
+}
+
+function mapDetailStatusToFileTransferStatus(status: string | undefined, isPublished: boolean): FileTransferSummary['fileTransferStatus'] {
   switch (status) {
-    case 'AwaitingDownloadByCurrentActor':
-      return actorDownloadStatus === 'DownloadStarted'
-        ? i18n.t('page.status.awaiting_download_started')
-        : i18n.t('page.status.awaiting_download')
-    case 'AwaitingOtherRecipients':
-      return i18n.t('page.status.awaiting_remaining')
-    case 'AwaitingRecipients':
-      return i18n.t('page.status.awaiting_recipients')
     case 'AllDownloaded':
-      return i18n.t('page.status.all_downloaded_file')
+      return 'AllConfirmedDownloaded'
     case 'Cancelled':
-      return i18n.t('page.status.transfer_cancelled')
     case 'Purged':
-      return i18n.t('page.status.file_deleted')
     case 'Failed':
-      return i18n.t('page.status.transfer_failed')
+      return status
     default:
-      return status ?? ''
+      return isPublished ? 'Published' : 'UploadProcessing'
   }
 }

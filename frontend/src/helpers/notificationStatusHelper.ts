@@ -10,7 +10,7 @@ import { formatDateTime } from './dateTimeHelper'
  * confirmed the download, or because the file is no longer available (in practice: expired and purged), so the
  * recipient's own download status decides which one to show.
  */
-export function getNotificationStatusDisplay(
+export function getNotificationStatusTag(
   notification: RecipientNotificationDetail,
   isPublished: boolean,
   downloadConfirmed: boolean,
@@ -18,34 +18,27 @@ export function getNotificationStatusDisplay(
 ): RecipientStatusTag {
   switch (notification.status) {
     case 'Pending':
-      return isPublished
-        ? { label: t('page.detail.notification_pending'), color: 'info' }
-        : { label: t('page.detail.notification_pending_unpublished'), color: 'neutral' }
+      return { label: t('page.detail.notification_waiting'), color: isPublished ? 'info' : 'neutral' }
     case 'Ordered':
-      return { label: t('page.detail.notification_ordered_not_confirmed'), color: 'info' }
-    case 'Sent': {
-      const sentTime = formatDateTime(notification.sentTime)
-      return {
-        label: sentTime ? t('page.detail.notification_sent_at', { time: sentTime }) : t('page.detail.notification_sent'),
-        color: 'success',
-      }
-    }
+      return { label: t('page.detail.notification_ordered'), color: 'info' }
+    case 'Sent':
+      return { label: t('page.detail.notification_sent'), color: 'success' }
     case 'Rejected':
     case 'NotDelivered':
-      return { label: t('page.detail.notification_rejected'), color: 'danger' }
+      return { label: t('page.detail.notification_failed'), color: 'danger' }
     case 'ConditionNotMet':
-      return {
-        label: downloadConfirmed
-          ? t('page.detail.notification_condition_not_met')
-          : t('page.detail.notification_condition_not_met_unavailable'),
-        color: 'neutral',
-      }
+      return { label: t('page.detail.notification_not_sent'), color: 'neutral' }
     case 'OrderUnconfirmed':
-      return { label: t('page.detail.notification_order_unconfirmed'), color: 'warning' }
+      return { label: t('page.detail.notification_unconfirmed'), color: 'warning' }
   }
 }
 
-export function formatReminderStatus(reminder: NotificationReminderDetail, downloadConfirmed: boolean, t: TFunction): string {
+export function formatNotificationSentTime(notification: RecipientNotificationDetail, t: TFunction): string | undefined {
+  const time = notification.status === 'Sent' ? formatDateTime(notification.sentTime) : undefined
+  return time ? t('page.detail.notification_sent_at', { time }) : undefined
+}
+
+export function formatReminderStatus(reminder: NotificationReminderDetail, t: TFunction): string {
   const time = formatDateTime(reminder.time)
   switch (reminder.status) {
     case 'Pending':

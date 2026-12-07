@@ -62,4 +62,12 @@ public class AuthorizedResourceExt
     /// </summary>
     [JsonPropertyName("hasConfigureAccess")]
     public bool HasConfigureAccess { get; set; }
+
+    /// <summary>
+    /// False when the party has no one to address a file transfer to on the resource: the resource
+    /// has no access list, and no required party other than the party itself. True does not promise
+    /// recipients, since an access list may hold only the party itself.
+    /// </summary>
+    [JsonPropertyName("canHaveRecipients")]
+    public bool CanHaveRecipients { get; set; }
 }
