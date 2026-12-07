@@ -6,6 +6,9 @@ import { formatDateTime } from './dateTimeHelper'
 /**
  * How far the notification to one recipient has come. A notification is only ordered once the file is published,
  * so a pending one on an unpublished transfer is simply waiting for the file.
+ * ConditionNotMet means Broker told Altinn Notifications not to send it. That is either because the recipient has
+ * confirmed the download, or because the file is no longer available (in practice: expired and purged), so the
+ * recipient's own download status decides which one to show.
  */
 export function getNotificationStatusTag(
   notification: RecipientNotificationDetail,
@@ -46,7 +49,7 @@ export function formatReminderStatus(reminder: NotificationReminderDetail, t: TF
     case 'NotDelivered':
       return t('page.detail.reminder_rejected')
     case 'ConditionNotMet':
-      return t('page.detail.reminder_condition_not_met')
+      return t('page.detail.reminder_not_sent')
     case 'OrderUnconfirmed':
       return t('page.detail.reminder_order_unconfirmed')
   }
