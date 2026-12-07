@@ -21,6 +21,7 @@ export function FileTransferActions({ transferDetails, onBehalfOf, onDownloadCon
   const [isConfirming, setIsConfirming] = useState(false)
 
   const fileTransferId = transferDetails.fileTransferId
+  const isRecipient = transferDetails.actorDownloadStatus != null
   const canConfirmDownload = transferDetails.actorDownloadStatus === 'DownloadStarted'
   const hasDownloaded = canConfirmDownload || transferDetails.actorDownloadStatus === 'DownloadConfirmed'
 
@@ -51,7 +52,7 @@ export function FileTransferActions({ transferDetails, onBehalfOf, onDownloadCon
   }
 
   const actions: DialogActionButtonProps[] = []
-  if (!transferDetails.isSender && fileTransferId) {
+  if (isRecipient && fileTransferId) {
     actions.push({
       id: 'download',
       label: t('page.detail.start_download'),
