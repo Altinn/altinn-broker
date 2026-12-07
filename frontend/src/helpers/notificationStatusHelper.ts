@@ -49,7 +49,7 @@ export function formatReminderStatus(reminder: NotificationReminderDetail, t: TF
     case 'NotDelivered':
       return t('page.detail.reminder_rejected')
     case 'ConditionNotMet':
-      return t('page.detail.notification_not_sent')
+      return t('page.detail.reminder_not_sent')
     case 'OrderUnconfirmed':
       return t('page.detail.reminder_order_unconfirmed')
   }
