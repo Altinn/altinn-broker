@@ -13,7 +13,6 @@ import { formatDateTime } from './dateTimeHelper'
 export function getNotificationStatusTag(
   notification: RecipientNotificationDetail,
   isPublished: boolean,
-  downloadConfirmed: boolean,
   t: TFunction,
 ): RecipientStatusTag {
   switch (notification.status) {
@@ -50,9 +49,7 @@ export function formatReminderStatus(reminder: NotificationReminderDetail, t: TF
     case 'NotDelivered':
       return t('page.detail.reminder_rejected')
     case 'ConditionNotMet':
-      return downloadConfirmed
-        ? t('page.detail.reminder_condition_not_met')
-        : t('page.detail.reminder_condition_not_met_unavailable')
+      return t('page.detail.notification_not_sent')
     case 'OrderUnconfirmed':
       return t('page.detail.reminder_order_unconfirmed')
   }
