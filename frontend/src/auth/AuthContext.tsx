@@ -84,9 +84,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   stateRef.current = state
 
   const confirmInFlight = useRef<Promise<boolean> | null>(null)
+  // A storage or focus signal during the request means that answer may already be stale.
+  const sessionCheckStale = useRef(false)
 
   const confirmSession = useCallback(() => {
     if (confirmInFlight.current) {
+      sessionCheckStale.current = true
       return confirmInFlight.current
     }
 
@@ -96,7 +99,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return true
       }
 
-      const user = await fetchCurrentUser()
+      let user = await fetchCurrentUser()
+      // Keep one request in flight. If a newer signal arrived, that result is not accepted.
+      while (sessionCheckStale.current) {
+        sessionCheckStale.current = false
+        user = await fetchCurrentUser()
+      }
       if (user === 'unavailable') {
         return true
       }

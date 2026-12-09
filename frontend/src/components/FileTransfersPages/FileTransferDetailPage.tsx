@@ -49,19 +49,19 @@ export function FileTransferDetailPage({ backPath, showActions = false }: FileTr
       if (transferIdRef.current !== requestedTransferId || selectedPartyUuidRef.current !== requestedPartyUuidRef) {
         return
       }
-      // 404 means the transfer is gone. 401/403 is either a dead session or no access.
+      // 404 means the transfer is gone. 401/403 is a dead session, no access, or an unread /me.
       // Anything else is worth retrying.
       if (error instanceof ApiError && error.status === 404) {
         setLoadError('missing')
         return
       }
       if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
-        if (await redirectToLoginIfSessionEnded()) {
+        const sessionEnded = await redirectToLoginIfSessionEnded()
+        if (sessionEnded || transferIdRef.current !== requestedTransferId || selectedPartyUuidRef.current !== requestedPartyUuidRef) {
           return
         }
-        if (transferIdRef.current === requestedTransferId && selectedPartyUuidRef.current === requestedPartyUuidRef) {
-          setLoadError('forbidden')
-        }
+        // Null means /me could not be read. That is not proof the user lacks access.
+        setLoadError(sessionEnded === false ? 'forbidden' : 'failed')
         return
       }
       setLoadError('failed')
