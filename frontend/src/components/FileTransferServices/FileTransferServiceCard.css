@@ -30,20 +30,12 @@
   text-decoration: none;
 }
 
-/* A pointer over the card frames it, the way altinn-components frames a list item, instead of giving
-   it the background Designsystemet has for clickable cards. The frame is there only while a click
-   opens the service, so not over the create link. */
+/* A pointer over the card frames it, as in the file transfer lists (FileTransferCard.css), instead of
+   giving it the background Designsystemet has for clickable cards. The frame is there only while a
+   click opens the service, so not over the create link. */
 .file-transfer-service-card {
   --dsc-card-background--hover: var(--dsc-card-background);
   --dsc-card-background--active: var(--dsc-card-background);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .file-transfer-service-card:has(.\:click-delegate-hover) {
-    outline: 3px solid var(--ds-color-base-default);
-    /* Drawn over the card's own border, so the frame has one colour. */
-    outline-offset: calc(var(--dsc-card-border-width) * -1);
-  }
 }
 
 .file-transfer-service-card__tags {
