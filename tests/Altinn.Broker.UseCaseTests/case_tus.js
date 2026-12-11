@@ -27,7 +27,6 @@ const fixtureBytes = open('./fixtures/usecase-broker-test-file.txt', 'b');
 const CHUNK_SIZE = 16;
 
 export default async function () {
-    check(false, { 'Intentional failure to test workflow': () => false });
     try {
         const fileTransferId = await initializeFileTransfer(recipient);
         const uploadUrl = await tusCreateUpload(fileTransferId, fixtureBytes.byteLength);
