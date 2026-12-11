@@ -8,7 +8,7 @@ import { FileTransferHeader } from './FileTransferHeader'
 import { RecipientsDetail } from './RecipientsDetail'
 import './FileTransferDetailPage.css'
 import { getFileTransferDetails, type FileTransferDetails } from '../../api/fileTransferDetail'
-import { ApiError } from '../../api/client'
+import { ApiError, redirectToLoginIfSessionEnded } from '../../api/client'
 import { useParties } from '../../parties/PartiesContext'
 import { SelectedPartyMessage } from '../../parties/SelectedPartyMessage'
 import '../../pages/pages.css'
@@ -25,7 +25,7 @@ export function FileTransferDetailPage({ backPath, showActions = false }: FileTr
   const { selectedParty } = useParties()
   const navigate = useNavigate()
   const [transferDetails, setTransferDetails] = useState<FileTransferDetails | null>(null)
-  const [loadError, setLoadError] = useState<'missing' | 'failed' | null>(null)
+  const [loadError, setLoadError] = useState<'missing' | 'forbidden' | 'failed' | null>(null)
   const transferIdRef = useRef(transferId)
   transferIdRef.current = transferId
   const selectedPartyUuidRef = useRef(selectedParty?.partyUuid)
@@ -46,10 +46,25 @@ export function FileTransferDetailPage({ backPath, showActions = false }: FileTr
       }
     } catch (error) {
       console.error('Error fetching transfer details:', error)
-      if (transferIdRef.current === requestedTransferId && selectedPartyUuidRef.current === requestedPartyUuidRef) {
-        // Only a 404 means the transfer is gone. Anything else is worth retrying.
-        setLoadError(error instanceof ApiError && error.status === 404 ? 'missing' : 'failed')
+      if (transferIdRef.current !== requestedTransferId || selectedPartyUuidRef.current !== requestedPartyUuidRef) {
+        return
       }
+      // 404 means the transfer is gone. 401/403 is a dead session, no access, or an unread /me.
+      // Anything else is worth retrying.
+      if (error instanceof ApiError && error.status === 404) {
+        setLoadError('missing')
+        return
+      }
+      if (error instanceof ApiError && (error.status === 401 || error.status === 403)) {
+        const sessionEnded = await redirectToLoginIfSessionEnded()
+        if (sessionEnded || transferIdRef.current !== requestedTransferId || selectedPartyUuidRef.current !== requestedPartyUuidRef) {
+          return
+        }
+        // Null means /me could not be read. That is not proof the user lacks access.
+        setLoadError(sessionEnded === false ? 'forbidden' : 'failed')
+        return
+      }
+      setLoadError('failed')
     }
   }
 
@@ -77,6 +92,10 @@ export function FileTransferDetailPage({ backPath, showActions = false }: FileTr
 
   if (loadError === 'missing') {
     return <p className="empty-state">{t('page.detail.missing')}</p>
+  }
+
+  if (loadError === 'forbidden') {
+    return <p className="empty-state">{t('page.detail.no_access')}</p>
   }
 
   if (loadError === 'failed') {

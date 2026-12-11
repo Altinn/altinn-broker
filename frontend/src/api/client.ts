@@ -88,16 +88,20 @@ export async function readBody(response: Response): Promise<unknown> {
  * A 401 from a Broker endpoint does not by itself mean the session is over: a failing downstream
  * dependency (Altinn Authorization, token exchange) surfaces the same status. Only /me can tell the
  * difference, so ask it before throwing the user out to ID-Porten for no reason.
+ *
+ * True when the session is over and login navigation has started. False when /me confirms it is
+ * still live. Null when /me could not be read — unknown, not a live session and not a dead one.
  */
-export async function redirectToLoginIfSessionEnded(returnUrl?: string): Promise<boolean> {
-  if (!(await sessionIsGone())) {
-    return false
+export async function redirectToLoginIfSessionEnded(returnUrl?: string): Promise<boolean | null> {
+  const presence = await readSessionPresence()
+  if (presence === 'ended') {
+    redirectToLogin(returnUrl)
+    return true
   }
-  redirectToLogin(returnUrl)
-  return true
+  return presence === 'live' ? false : null
 }
 
-async function sessionIsGone(): Promise<boolean> {
+async function readSessionPresence(): Promise<'live' | 'ended' | 'unknown'> {
   try {
     const response = await apiRequest(`${AUTH_BASE_PATH}/me`, {
       headers: { Accept: 'application/json' },
@@ -105,18 +109,24 @@ async function sessionIsGone(): Promise<boolean> {
     })
 
     if (response.status === 401) {
-      return true
+      return 'ended'
     }
 
     if (!response.ok || !(response.headers.get('Content-Type') ?? '').includes('application/json')) {
-      return false
+      return 'unknown'
     }
 
     const me = (await response.json()) as { authenticated?: boolean }
-    return me.authenticated === false
+    if (me.authenticated === true) {
+      return 'live'
+    }
+    if (me.authenticated === false) {
+      return 'ended'
+    }
+    return 'unknown'
   } catch {
     // A network failure says nothing about the session — leave the user where they are.
-    return false
+    return 'unknown'
   }
 }
 
