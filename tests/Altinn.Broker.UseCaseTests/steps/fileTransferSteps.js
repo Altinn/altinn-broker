@@ -164,6 +164,8 @@ export async function waitForStatus(fileTransferId, status) {
             console.log(`${fileTransferId} not yet ${status.name} on attempt ${attempt}/${POLL_ATTEMPTS} (status=${statusValue})`);
         } else if (response.status === 404) {
             console.log(`${fileTransferId} not found on attempt ${attempt}/${POLL_ATTEMPTS}`);
+        } else if (response.status === 401 || response.status === 403) {
+            throw stepError(`Polling ${fileTransferId}`, response);
         } else {
             console.error(`Polling ${fileTransferId} failed. Status: ${response.status}. Body: ${response.body}`);
         }
@@ -180,7 +182,7 @@ export async function searchAsRecipient(fileTransferId) {
     const headers = await authHeaders('recipient');
     const response = http.get(`${apiUrl}/${fileTransferId}`, { headers });
     if (!check(response, { 'File transfer found by recipient status 200': r => r.status === 200 })) {
-        console.error(`Recipient lookup failed. Status: ${response.status}. Body: ${response.body}`);
+        throw stepError('Recipient lookup', response);
     }
 }
 
@@ -191,10 +193,13 @@ export async function downloadAndVerify(fileTransferId, expectedBytes) {
         throw stepError('Download', response);
     }
 
-    check(response.body, {
+    const verified = check(response.body, {
         'Downloaded hash equals fixture': b => crypto.sha256(b, 'hex') === crypto.sha256(expectedBytes, 'hex'),
         'Downloaded length equals fixture length': b => b.byteLength === expectedBytes.byteLength,
     });
+    if (!verified) {
+        throw new Error(`Downloaded content for ${fileTransferId} does not match fixture (got ${response.body.byteLength} bytes, expected ${expectedBytes.byteLength})`);
+    }
 }
 
 export async function confirmDownload(fileTransferId) {

@@ -52,6 +52,7 @@ jobs:
         fi
     
     - name: Checkout
+      id: checkout
       if: steps.check-enable.outputs.enabled == 'true'
       uses: actions/checkout@v7
 
@@ -71,7 +72,7 @@ jobs:
 
     - name: Run tus use case tests
       id: tus-usecase-test
-      if: ${{ !cancelled() && steps.check-enable.outputs.enabled == 'true' }}
+      if: ${{ !cancelled() && steps.check-enable.outputs.enabled == 'true' && steps.checkout.outcome == 'success' }}
       uses: grafana/k6-action@e4714b734f2b0afaabeb7b4a69142745548ab9ec # v0.3.1
       env:
         base_url: ${{ secrets.BROKER_BASE_URL }}

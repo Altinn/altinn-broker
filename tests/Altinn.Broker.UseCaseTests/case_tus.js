@@ -34,7 +34,9 @@ export default async function () {
         // Send one chunk, then resume from the offset the server reports, as a client does after an interruption
         await tusUploadChunks(uploadUrl, fixtureBytes, { chunkSize: CHUNK_SIZE, toOffset: CHUNK_SIZE });
         const offset = await tusGetOffset(uploadUrl);
-        check(offset, { 'tus HEAD reports offset after first chunk': o => o === CHUNK_SIZE });
+        if (!check(offset, { 'tus HEAD reports offset after first chunk': o => o === CHUNK_SIZE })){
+            throw new Error(`tus HEAD reported offset ${offset}, expected ${CHUNK_SIZE}`)
+        }
         await tusUploadChunks(uploadUrl, fixtureBytes, { chunkSize: CHUNK_SIZE, fromOffset: offset });
 
         await waitForStatus(fileTransferId, Status.Published);
