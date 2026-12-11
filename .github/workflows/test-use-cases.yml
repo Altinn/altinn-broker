@@ -69,8 +69,22 @@ jobs:
       with:
         filename: tests/Altinn.Broker.UseCaseTests/case_initialize.js
 
+    - name: Run tus use case tests
+      id: tus-usecase-test
+      if: ${{ !cancelled() && steps.check-enable.outputs.enabled == 'true' }}
+      uses: grafana/k6-action@e4714b734f2b0afaabeb7b4a69142745548ab9ec # v0.3.1
+      env:
+        base_url: ${{ secrets.BROKER_BASE_URL }}
+        mp_client_id: ${{ secrets.BRUKSMONSTER_MASKINPORTEN_CLIENT_ID }}
+        mp_kid: ${{ secrets.BRUKSMONSTER_MASKINPORTEN_KID }}
+        mp_client_pem: ${{ secrets.BRUKSMONSTER_MASKINPORTEN_PEM }}
+        recipient: ${{ secrets.BRUKSMONSTER_RECIPIENT }}
+        sender: ${{ secrets.BRUKSMONSTER_SENDER }}
+      with:
+        filename: tests/Altinn.Broker.UseCaseTests/case_tus.js
+
     - name: Build failure report
-      if: failure() && steps.check-enable.outputs.enabled == 'true' && steps.usecase-test.outcome == 'failure'
+      if: failure() && steps.check-enable.outputs.enabled == 'true' && (steps.usecase-test.outcome == 'failure' || steps.tus-usecase-test.outcome == 'failure')
       run: |
           report=":warning: Broker use case test failure :warning: \n"
           report+="\n Environment: ${{ inputs.environment || github.event.inputs.environment || 'use-case-test' }}"
@@ -78,7 +92,7 @@ jobs:
           echo "stepreport=$report" >> $GITHUB_ENV
 
     - name: Report failure to Slack
-      if: failure() && steps.check-enable.outputs.enabled == 'true' && steps.usecase-test.outcome == 'failure'
+      if: failure() && steps.check-enable.outputs.enabled == 'true' && (steps.usecase-test.outcome == 'failure' || steps.tus-usecase-test.outcome == 'failure')
       id: slack
       uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
       with:
@@ -90,11 +104,11 @@ jobs:
           }
 
     - name: Checkout for Opsgenie reporting
-      if: always() && env.OPSGENIE_API_KEY != '' && ((steps.check-enable.outputs.enabled == 'true' && steps.usecase-test.outcome != 'skipped' && steps.usecase-test.outcome == 'failure') || inputs.force_opsgenie_alert == true || github.event.inputs.force_opsgenie_alert == 'true')
+      if: always() && env.OPSGENIE_API_KEY != '' && ((steps.check-enable.outputs.enabled == 'true' && steps.usecase-test.outcome != 'skipped' && (steps.usecase-test.outcome == 'failure' || steps.tus-usecase-test.outcome == 'failure')) || inputs.force_opsgenie_alert == true || github.event.inputs.force_opsgenie_alert == 'true')
       uses: actions/checkout@v7
 
     - name: Report failure to Opsgenie
-      if: always() && env.OPSGENIE_API_KEY != '' && ((steps.check-enable.outputs.enabled == 'true' && steps.usecase-test.outcome != 'skipped' && steps.usecase-test.outcome == 'failure') || inputs.force_opsgenie_alert == true || github.event.inputs.force_opsgenie_alert == 'true')
+      if: always() && env.OPSGENIE_API_KEY != '' && ((steps.check-enable.outputs.enabled == 'true' && steps.usecase-test.outcome != 'skipped' && (steps.usecase-test.outcome == 'failure' || steps.tus-usecase-test.outcome == 'failure')) || inputs.force_opsgenie_alert == true || github.event.inputs.force_opsgenie_alert == 'true')
       env:
         OPSGENIE_API_URL: https://api.eu.opsgenie.com
         USE_CASE_ENV: ${{ inputs.environment || github.event.inputs.environment || 'use-case-test' }}
