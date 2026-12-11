@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'react-toastify'
 import type { FileTransferDetails } from '../../api/fileTransferDetail'
+import { useAuth } from '../../auth/AuthContext'
 import type { SelectedParty } from '../../parties/PartiesContext'
 import { confirmFileTransferDownload } from '../../api/confirmFileTransferDownload'
 import { getFileTransferDownloadUrl } from '../../api/downloadFileTransfer'
@@ -18,6 +19,7 @@ type FileTransferActionsProps = {
 
 export function FileTransferActions({ transferDetails, onBehalfOf, onDownloadConfirmed, onDownloadStarted }: FileTransferActionsProps) {
   const { t } = useTranslation()
+  const { confirmSession } = useAuth()
   const [isConfirming, setIsConfirming] = useState(false)
 
   const fileTransferId = transferDetails.fileTransferId
@@ -42,8 +44,14 @@ export function FileTransferActions({ transferDetails, onBehalfOf, onDownloadCon
     }
   }
 
-  function handleStartDownloadClick() {
-    // The browser handles the actual download navigation - don't preventDefault.
+  async function handleStartDownloadClick() {
+    // The link used to navigate straight to the file. A session changed in another tab
+    // still showed this page, and the browser then rendered the 401 JSON as a document.
+    const current = await confirmSession()
+    if (!current || !fileTransferId) {
+      return
+    }
+    window.location.assign(getFileTransferDownloadUrl(fileTransferId, onBehalfOf))
     // The backend records DownloadStarted before it streams any bytes, so a short
     // delay is enough to pick up the updated status on refetch.
     setTimeout(() => {
@@ -57,9 +65,7 @@ export function FileTransferActions({ transferDetails, onBehalfOf, onDownloadCon
       id: 'download',
       label: t('page.detail.start_download'),
       priority: hasDownloaded ? 'secondary' : 'primary',
-      as: 'a',
-      href: getFileTransferDownloadUrl(fileTransferId, onBehalfOf),
-      onClick: handleStartDownloadClick,
+      onClick: () => void handleStartDownloadClick(),
     })
   }
   if (canConfirmDownload) {
