@@ -28,6 +28,8 @@ export default async function () {
     let fileTransferId = null;
     let initializeAndUploadId = null;
 
+    check(false, { 'Intentional failure to test workflow': () => false });
+
     // TC1–TC7: initialize, upload, download, confirm
     try {
         fileTransferId = await initializeFileTransfer(recipient);                    // TC1
