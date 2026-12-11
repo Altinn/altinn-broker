@@ -11,8 +11,16 @@
 }
 
 .card-link:hover {
-  border-color: #1eadf7;
   text-decoration: none;
+}
+
+/* The same frame under a pointer as the cards in the lists have (FileTransferCard.css). */
+@media (hover: hover) and (pointer: fine) {
+  .card-link:hover {
+    outline: 3px solid var(--ds-color-base-default);
+    /* Drawn over the card's own border, so the frame has one colour. */
+    outline-offset: -1px;
+  }
 }
 
 .card-link__avatar {

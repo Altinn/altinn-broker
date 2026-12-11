@@ -10,6 +10,19 @@
   gap: 0.5rem;
 }
 
+/* A pointer over a card frames it, the way altinn-components frames a list item. The card is either
+   inside a link, or it sends its clicks to a link of its own (Designsystemet's click delegation) and
+   is then framed only while a click opens it. Only where there is a pointer to hover with, as with
+   Designsystemet's own hover styles. */
+@media (hover: hover) and (pointer: fine) {
+  .file-transfer-card-link:hover .file-transfer-card,
+  .file-transfer-card:has(.\:click-delegate-hover) {
+    outline: 3px solid var(--ds-color-base-default);
+    /* Drawn over the card's own border, so the frame has one colour. */
+    outline-offset: calc(var(--dsc-card-border-width) * -1);
+  }
+}
+
 .file-transfer-card__content {
   flex: 1;
   min-width: 0;
