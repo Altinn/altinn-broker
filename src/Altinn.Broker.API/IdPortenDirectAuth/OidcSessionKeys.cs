@@ -12,4 +12,9 @@ internal static class OidcSessionKeys
     /// </summary>
     public const string AltinnToken = "altinn_token";
     public const string IdPortenRefreshToken = "id_porten_refresh_token";
+
+    /// <summary>
+    /// Must stay <c>id_token</c>. OpenIdConnect reads that name when building <c>id_token_hint</c>.
+    /// </summary>
+    public const string IdToken = "id_token";
 }

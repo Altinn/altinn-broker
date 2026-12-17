@@ -1,3 +1,5 @@
+using Altinn.Broker.API.AltinnPlatformAuth;
+using Altinn.Broker.API.AltinnPlatformAuth.Options;
 using Altinn.Broker.API.Configuration;
 using Altinn.Broker.API.IdPortenDirectAuth.Options;
 
@@ -18,17 +20,20 @@ namespace Altinn.Broker.API.IdPortenDirectAuth;
 public class IdPortenDirectAuthController : ControllerBase
 {
     private readonly IdPortenDirectAuthSettings _settings;
+    private readonly AltinnPlatformAuthSettings _platformAuthSettings;
     private readonly IOidcLogoutTokenValidator _logoutTokenValidator;
     private readonly IOidcBackChannelLogoutSessionStore _logoutSessionStore;
     private readonly ILogger<IdPortenDirectAuthController> _logger;
 
     public IdPortenDirectAuthController(
         IOptions<IdPortenDirectAuthSettings> settings,
+        IOptions<AltinnPlatformAuthSettings> platformAuthSettings,
         IOidcLogoutTokenValidator logoutTokenValidator,
         IOidcBackChannelLogoutSessionStore logoutSessionStore,
         ILogger<IdPortenDirectAuthController> logger)
     {
         _settings = settings.Value;
+        _platformAuthSettings = platformAuthSettings.Value;
         _logoutTokenValidator = logoutTokenValidator;
         _logoutSessionStore = logoutSessionStore;
         _logger = logger;
@@ -72,13 +77,17 @@ public class IdPortenDirectAuthController : ControllerBase
     }
 
     /// <summary>
-    /// Logs out: clears cookie and redirects through ID-Porten endsession.
+    /// Logs out: clears the Broker session and the shared Altinn runtime cookie, then redirects
+    /// through ID-Porten endsession. The runtime cookie is what Arbeidsflate sets on
+    /// <c>*.altinn.no</c>. Leaving it would keep <c>/authentication/me</c> authenticated, and the
+    /// next download would 401 because that token is not the ID-Porten end-user session.
     /// </summary>
     [HttpGet("logout")]
     [AllowAnonymous]
     public async Task<IActionResult> Logout([FromQuery] string? returnUrl = null)
     {
         await RevokeLocalOidcSessionAsync();
+        PlatformSessionCookie.Delete(Response, Request, _platformAuthSettings);
         var path = ToSafeAppPath(returnUrl ?? IdPortenDirectAuthDefaults.PostLogoutRedirectUri);
         var properties = new AuthenticationProperties
         {
@@ -98,6 +107,7 @@ public class IdPortenDirectAuthController : ControllerBase
     public async Task<IActionResult> FrontChannelLogout()
     {
         await RevokeLocalOidcSessionAsync();
+        PlatformSessionCookie.Delete(Response, Request, _platformAuthSettings);
         await HttpContext.SignOutAsync(AuthorizationConstants.EndUserCookie);
         return Ok();
     }
