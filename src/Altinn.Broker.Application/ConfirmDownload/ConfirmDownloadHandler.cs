@@ -48,6 +48,10 @@ public class ConfirmDownloadHandler(
                 return Errors.MissingOnBehalfOf;
             }
             var onBehalfOf = request.OnBehalfOf;
+            if (!fileTransfer.IsRecipient(onBehalfOf))
+            {
+                return Errors.NoAccessToResource;
+            }
             var hasAccess = await authorizationService.CheckIdPortenAccessAsRecipient(user, fileTransfer, onBehalfOf, cancellationToken);
             if (!hasAccess)
             {

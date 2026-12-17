@@ -65,7 +65,8 @@ public class GetActiveFileTransferDetailsHandlerTests
     [Fact]
     public async Task Process_CallerActorNotFound_ReturnsNoAccessError()
     {
-        var fileTransferRepository = CreateFileTransferRepository(CreateFileTransfer());
+        var fileTransferRepository = CreateFileTransferRepository(
+            CreateFileTransfer(recipientStatuses: [CreateRecipientStatus(1, CallerExternalId)]));
         var actorRepository = new Mock<IActorRepository>();
         actorRepository
             .Setup(repository => repository.GetActorAsync(CallerExternalId, It.IsAny<CancellationToken>()))
@@ -80,12 +81,14 @@ public class GetActiveFileTransferDetailsHandlerTests
 
         Assert.True(result.IsT1);
         Assert.Equal(Errors.NoAccessToResource, result.AsT1);
+        actorRepository.Verify(repository => repository.GetActorAsync(CallerExternalId, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task Process_NoAccessToResource_ReturnsNoAccessError()
     {
-        var fileTransferRepository = CreateFileTransferRepository(CreateFileTransfer());
+        var fileTransferRepository = CreateFileTransferRepository(
+            CreateFileTransfer(recipientStatuses: [CreateRecipientStatus(1, CallerExternalId)]));
         var authorizationService = new Mock<IAuthorizationService>();
         authorizationService
             .Setup(service => service.CheckAccessForSearch(null, ResourceId, CallerOrganizationNumber, It.IsAny<CancellationToken>()))
@@ -103,6 +106,7 @@ public class GetActiveFileTransferDetailsHandlerTests
 
         Assert.True(result.IsT1);
         Assert.Equal(Errors.NoAccessToResource, result.AsT1);
+        authorizationService.Verify(service => service.CheckAccessForSearch(null, ResourceId, CallerOrganizationNumber, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
@@ -168,7 +172,7 @@ public class GetActiveFileTransferDetailsHandlerTests
     [Fact]
     public async Task Process_CallerIsRecipient_ReturnsNoNotification()
     {
-        var fileTransfer = CreateFileTransfer(recipientStatuses: []);
+        var fileTransfer = CreateFileTransfer(recipientStatuses: [CreateRecipientStatus(1, CallerExternalId)]);
         fileTransfer.HasNotification = true;
         // The recipient's own notification status is still read, but the sender's choices are not returned.
         var notificationRepository = new Mock<IFileTransferNotificationRepository>();
@@ -180,6 +184,7 @@ public class GetActiveFileTransferDetailsHandlerTests
         var result = await handler.Process(
             new GetActiveFileTransferDetailsRequest { FileTransferId = fileTransfer.FileTransferId, OnBehalfOf = CallerOrganizationNumber }, null, CancellationToken.None);
 
+        Assert.True(result.IsT0);
         Assert.False(result.AsT0.IsSender);
         Assert.Null(result.AsT0.Notification);
     }
@@ -437,8 +442,8 @@ public class GetActiveFileTransferDetailsHandlerTests
         var result = await handler.Process(
             new GetActiveFileTransferDetailsRequest { FileTransferId = fileTransfer.FileTransferId, OnBehalfOf = CallerOrganizationNumber }, null, CancellationToken.None);
 
-        Assert.True(result.IsT0);
-        Assert.Null(result.AsT0.Recipients!.Single().Download);
+        Assert.True(result.IsT1);
+        Assert.Equal(Errors.NoAccessToResource, result.AsT1);
     }
 
     private static GetActiveFileTransferDetailsHandler CreateHandler(

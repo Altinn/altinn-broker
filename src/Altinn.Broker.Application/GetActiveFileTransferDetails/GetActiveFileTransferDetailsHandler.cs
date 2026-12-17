@@ -11,10 +11,12 @@ using Altinn.Broker.Core.Models.Enums;
 
 using Altinn.Broker.Core.Repositories;
 using Altinn.Broker.Core.Services;
+using Altinn.Broker.Core.Helpers;
 
 using Microsoft.Extensions.Logging;
 
 using OneOf;
+using Altinn.Broker.Core;
 
 namespace Altinn.Broker.Application.GetActiveFileTransferDetails;
 
@@ -43,6 +45,11 @@ public class GetActiveFileTransferDetailsHandler(
         if (caller is null)
         {
             logger.LogError("Caller not found");
+            return Errors.NoAccessToResource;
+        }
+
+        if (!fileTransfer.IsSenderOrRecipient(caller))
+        {
             return Errors.NoAccessToResource;
         }
 
