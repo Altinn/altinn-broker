@@ -2,6 +2,7 @@ using Altinn.Broker.API.AltinnPlatformAuth;
 using Altinn.Broker.API.AltinnPlatformAuth.Options;
 using Altinn.Broker.API.Configuration;
 using Altinn.Broker.API.IdPortenDirectAuth.Options;
+using Altinn.Broker.Core.Options;
 
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -13,13 +14,15 @@ namespace Altinn.Broker.API.IdPortenDirectAuth;
 
 /// <summary>
 /// ID-Porten OIDC login flow where Broker acts as confidential client (direct auth).
-/// For shared Altinn portal session on *.altinn.no, use <see cref="Controllers.AuthenticationController.Refresh"/> instead.
+/// On an Altinn host the browser is then sent through platform Authentication, which
+/// writes the shared session the other *.altinn.no apps read.
 /// </summary>
 [ApiController]
 [Route("broker/api/v1/authentication")]
 public class IdPortenDirectAuthController : ControllerBase
 {
     private readonly IdPortenDirectAuthSettings _settings;
+    private readonly AltinnOptions _altinnOptions;
     private readonly AltinnPlatformAuthSettings _platformAuthSettings;
     private readonly IOidcLogoutTokenValidator _logoutTokenValidator;
     private readonly IOidcBackChannelLogoutSessionStore _logoutSessionStore;
@@ -27,12 +30,14 @@ public class IdPortenDirectAuthController : ControllerBase
 
     public IdPortenDirectAuthController(
         IOptions<IdPortenDirectAuthSettings> settings,
+        IOptions<AltinnOptions> altinnOptions,
         IOptions<AltinnPlatformAuthSettings> platformAuthSettings,
         IOidcLogoutTokenValidator logoutTokenValidator,
         IOidcBackChannelLogoutSessionStore logoutSessionStore,
         ILogger<IdPortenDirectAuthController> logger)
     {
         _settings = settings.Value;
+        _altinnOptions = altinnOptions.Value;
         _platformAuthSettings = platformAuthSettings.Value;
         _logoutTokenValidator = logoutTokenValidator;
         _logoutSessionStore = logoutSessionStore;
@@ -49,9 +54,14 @@ public class IdPortenDirectAuthController : ControllerBase
     public IActionResult Login([FromQuery] string? returnUrl = "/")
     {
         var path = ToSafeAppPath(returnUrl);
+        var spaUrl = _settings.BuildSpaUrl(path);
         var properties = new AuthenticationProperties
         {
-            RedirectUri = _settings.BuildSpaUrl(path)
+            // After the Broker cookie is set, an Altinn host continues through platform
+            // Authentication so info.tt02 and the other portal apps share the login.
+            // Localhost is not a valid goTo, so it keeps the direct SPA redirect.
+            RedirectUri = PlatformPortalSession.AuthenticationRedirect(_altinnOptions.PlatformGatewayUrl, AbsoluteAppUrl(spaUrl))
+                ?? spaUrl
         };
         return Challenge(properties, OpenIdConnectDefaults.AuthenticationScheme);
     }
@@ -77,10 +87,11 @@ public class IdPortenDirectAuthController : ControllerBase
     }
 
     /// <summary>
-    /// Logs out: clears the Broker session and the shared Altinn runtime cookie, then redirects
-    /// through ID-Porten endsession. The runtime cookie is what Arbeidsflate sets on
-    /// <c>*.altinn.no</c>. Leaving it would keep <c>/authentication/me</c> authenticated, and the
-    /// next download would 401 because that token is not the ID-Porten end-user session.
+    /// Logs out: clears the Broker session and the shared Altinn runtime cookie.
+    /// On an Altinn host the browser then goes to platform logout, which deletes the
+    /// platform session cookie. Deleting only <c>AltinnStudioRuntime</c> is not enough:
+    /// the next visit to info.tt02 would mint a new JWT from that session.
+    /// Localhost keeps the ID-Porten endsession redirect.
     /// </summary>
     [HttpGet("logout")]
     [AllowAnonymous]
@@ -89,9 +100,17 @@ public class IdPortenDirectAuthController : ControllerBase
         await RevokeLocalOidcSessionAsync();
         PlatformSessionCookie.Delete(Response, Request, _platformAuthSettings);
         var path = ToSafeAppPath(returnUrl ?? IdPortenDirectAuthDefaults.PostLogoutRedirectUri);
+        var spaUrl = _settings.BuildSpaUrl(path);
+        var platformLogout = PlatformPortalSession.LogoutRedirect(_altinnOptions.PlatformGatewayUrl, AbsoluteAppUrl(spaUrl));
+        if (platformLogout is not null)
+        {
+            await HttpContext.SignOutAsync(AuthorizationConstants.EndUserCookie);
+            return Redirect(platformLogout);
+        }
+
         var properties = new AuthenticationProperties
         {
-            RedirectUri = _settings.BuildSpaUrl(path)
+            RedirectUri = spaUrl
         };
         return SignOut(properties,
             AuthorizationConstants.EndUserCookie,
@@ -177,6 +196,25 @@ public class IdPortenDirectAuthController : ControllerBase
 
     private static string? GetItem(AuthenticationProperties? properties, string key)
         => properties?.Items.TryGetValue(key, out var value) == true ? value : null;
+
+    /// <summary>
+    /// Absolute address of the SPA. A relative path is resolved against this request,
+    /// which is the public host when the SPA and API share an origin.
+    /// </summary>
+    private string AbsoluteAppUrl(string spaUrl)
+    {
+        if (Uri.TryCreate(spaUrl, UriKind.Absolute, out _))
+        {
+            return spaUrl;
+        }
+
+        if (!Request.Host.HasValue)
+        {
+            return spaUrl;
+        }
+
+        return $"{Request.Scheme}://{Request.Host}{spaUrl}";
+    }
 
     private string ToSafeAppPath(string? returnUrl)
     {
