@@ -1,5 +1,6 @@
 using Altinn.Broker.API.AltinnPlatformAuth;
 using Altinn.Broker.API.AltinnPlatformAuth.Options;
+using Altinn.Broker.API.Authentication;
 using Altinn.Broker.API.Configuration;
 using Altinn.Broker.API.IdPortenDirectAuth;
 using Altinn.Broker.Core.Options;
@@ -43,6 +44,8 @@ public class AuthenticationController : ControllerBase
 
     /// <summary>
     /// Returns current user info. Always 200 — avoids SPA login loops from 401 on the session probe.
+    /// A shared Altinn session without a Broker session is reported as signed out, so the SPA
+    /// starts ID-Porten login and picks up the person who signed in on another Altinn app.
     /// </summary>
     [HttpGet("me")]
     [AllowAnonymous]
@@ -50,24 +53,33 @@ public class AuthenticationController : ControllerBase
     {
         Response.Headers.CacheControl = "no-store";
 
-        var result = await HttpContext.AuthenticateAsync(AuthorizationConstants.EndUserCookie);
-        var principal = result.Succeeded && result.Principal?.Identity?.IsAuthenticated == true
-            ? result.Principal
-            : await _platformJwtCookieReader.ReadAuthenticatedPrincipalAsync(HttpContext, cancellationToken);
+        var broker = await HttpContext.AuthenticateAsync(AuthorizationConstants.EndUserCookie);
+        var brokerAuthenticated = broker.Succeeded && broker.Principal?.Identity?.IsAuthenticated == true;
+        var platform = await _platformJwtCookieReader.ReadAuthenticatedPrincipalAsync(HttpContext, cancellationToken);
+        var brokerUserId = UserId(broker.Principal);
+        var platformUserId = UserId(platform);
 
-        if (principal?.Identity?.IsAuthenticated != true)
+        if (!BrokerSessionProbe.HasCurrentBrokerSession(brokerAuthenticated, brokerUserId, platformUserId))
         {
+            if (brokerAuthenticated)
+            {
+                await HttpContext.SignOutAsync(AuthorizationConstants.EndUserCookie);
+            }
+
             return Ok(new { authenticated = false, claims = Array.Empty<object>(), canConfigureStaging = _canConfigureStaging });
         }
 
         // Exclude sensitive identifiers (e.g. pid). SPA only needs display name and Altinn party claims.
-        var claims = principal.Claims
+        var claims = broker.Principal!.Claims
             .Where(c =>
                 c.Type.StartsWith("urn:altinn:", StringComparison.Ordinal)
                 || c.Type is "name")
             .Select(c => new { c.Type, c.Value });
         return Ok(new { authenticated = true, claims, canConfigureStaging = _canConfigureStaging });
     }
+
+    private static string? UserId(System.Security.Claims.ClaimsPrincipal? principal)
+        => principal?.FindFirst("urn:altinn:userid")?.Value;
 
     /// <summary>
     /// Refreshes the Altinn platform JWT using the shared portal session cookie (e.g. on *.altinn.no)

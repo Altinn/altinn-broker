@@ -71,6 +71,9 @@ public static class DependencyInjection
                 options.ResponseType = OpenIdConnectResponseType.Code;
                 options.CallbackPath = IdPortenDirectAuthDefaults.CallbackPath;
                 options.SignInScheme = AuthorizationConstants.EndUserCookie;
+                // Sign-out reads id_token from this scheme. Without it, ID-Porten has no
+                // id_token_hint and leaves the user on its logout page.
+                options.SignOutScheme = AuthorizationConstants.EndUserCookie;
                 options.SaveTokens = false;
                 options.GetClaimsFromUserInfoEndpoint = false;
                 options.MapInboundClaims = false;
@@ -94,6 +97,10 @@ public static class DependencyInjection
                     },
                     OnRedirectToIdentityProviderForSignOut = context =>
                     {
+                        // ID-Porten only redirects back when id_token_hint or client_id is present
+                        // and post_logout_redirect_uri is pre-registered. Without either, the user
+                        // stays on ID-Porten's logout page.
+                        context.ProtocolMessage.ClientId = settings.ClientId;
                         if (!string.IsNullOrWhiteSpace(settings.SpaBaseUrl))
                         {
                             context.ProtocolMessage.PostLogoutRedirectUri =
@@ -156,11 +163,11 @@ public static class DependencyInjection
                                     "refresh_token_lifetime outlives the Altinn token.");
                         }
 
-                        context.Properties!.StoreTokens(
-                        [
-                            new AuthenticationToken { Name = OidcSessionKeys.AltinnToken, Value = altinnToken },
-                            new AuthenticationToken { Name = OidcSessionKeys.IdPortenRefreshToken, Value = refreshToken }
-                        ]);
+                        OidcSessionTokens.Store(
+                            context.Properties!,
+                            altinnToken,
+                            refreshToken,
+                            context.TokenEndpointResponse?.IdToken);
 
                         var handler = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler();
                         var altinnJwt = handler.ReadJwtToken(altinnToken);
