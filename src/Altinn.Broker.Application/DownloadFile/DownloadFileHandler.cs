@@ -1,6 +1,7 @@
 using System.Security.Claims;
 
 using Altinn.Broker.Common;
+using Altinn.Broker.Core;
 using Altinn.Broker.Core.Application;
 using Altinn.Broker.Core.Domain;
 using Altinn.Broker.Core.Domain.Enums;
@@ -33,6 +34,10 @@ public class DownloadFileHandler(IResourceRepository resourceRepository, IServic
                 return Errors.MissingOnBehalfOf;
             }
             var onBehalfOf = request.OnBehalfOf;
+            if (!fileTransfer.IsRecipient(onBehalfOf))
+            {
+                return Errors.NoAccessToResource;
+            }
             var hasAccess = await authorizationService.CheckIdPortenAccessAsRecipient(user, fileTransfer, onBehalfOf, cancellationToken);
             if (!hasAccess)
             {
