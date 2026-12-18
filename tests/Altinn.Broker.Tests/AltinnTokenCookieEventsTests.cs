@@ -19,6 +19,7 @@ public class AltinnTokenCookieEventsTests
 {
     private const string AltinnTokenName = "altinn_token";
     private const string RefreshTokenName = "id_porten_refresh_token";
+    private const string IdTokenName = "id_token";
 
     [Fact]
     public async Task ValidatePrincipal_WithLiveAltinnToken_KeepsSessionAndDoesNotRefresh()
@@ -40,7 +41,8 @@ public class AltinnTokenCookieEventsTests
         var refreshService = new StubRefreshService(new IdPortenTokens("new-access-token", "refresh-2"));
         var context = CreateContext(
             altinnToken: CreateAltinnToken(TimeSpan.FromMinutes(-1)),
-            refreshToken: "refresh-1");
+            refreshToken: "refresh-1",
+            idToken: "id-token-1");
 
         await CreateEvents(refreshService).ValidatePrincipal(context);
 
@@ -49,6 +51,7 @@ public class AltinnTokenCookieEventsTests
         Assert.True(context.ShouldRenew);
         Assert.Equal("refresh-2", context.Properties.GetTokenValue(RefreshTokenName));
         Assert.NotNull(context.Properties.GetTokenValue(AltinnTokenName));
+        Assert.Equal("id-token-1", context.Properties.GetTokenValue(IdTokenName));
         Assert.Contains(context.Principal!.Claims, claim => claim.Type == "urn:altinn:userid");
     }
 
@@ -197,6 +200,28 @@ public class AltinnTokenCookieEventsTests
     }
 
     [Fact]
+    public async Task ValidatePrincipal_OnLogout_KeepsIdTokenEvenWhenTheSessionWasJustRevoked()
+    {
+        var refreshService = new StubRefreshService(new IdPortenTokens("new-access-token", "refresh-2"));
+        var auth = new TrackingAuthenticationService();
+        var context = CreateContext(
+            altinnToken: CreateAltinnToken(TimeSpan.FromMinutes(-1)),
+            refreshToken: "refresh-1",
+            authenticationService: auth,
+            idToken: "id-token-1",
+            requestPath: "/broker/api/v1/authentication/logout");
+
+        await CreateEvents(refreshService, revoked: true).ValidatePrincipal(context);
+
+        Assert.NotNull(context.Principal);
+        Assert.False(context.ShouldRenew);
+        Assert.Equal(0, refreshService.Calls);
+        Assert.Equal(0, auth.SignOutCalls);
+        Assert.Equal("id-token-1", context.Properties.GetTokenValue(IdTokenName));
+        Assert.Equal("refresh-1", context.Properties.GetTokenValue(RefreshTokenName));
+    }
+
+    [Fact]
     public async Task SigningIn_WhenRefreshTokenWasRotated_AdoptsCachedTokens()
     {
         var refreshService = new StubRefreshService(
@@ -210,6 +235,7 @@ public class AltinnTokenCookieEventsTests
         Assert.Equal("refresh-2", context.Properties.GetTokenValue(RefreshTokenName));
         Assert.False(string.IsNullOrEmpty(context.Properties.GetTokenValue(AltinnTokenName)));
         Assert.NotEqual(originalAltinn, context.Properties.GetTokenValue(AltinnTokenName)!);
+        Assert.Equal("id-token-1", context.Properties.GetTokenValue(IdTokenName));
     }
 
     [Fact]
@@ -293,7 +319,8 @@ public class AltinnTokenCookieEventsTests
         properties.StoreTokens(
         [
             new AuthenticationToken { Name = AltinnTokenName, Value = altinnToken },
-            new AuthenticationToken { Name = RefreshTokenName, Value = refreshToken }
+            new AuthenticationToken { Name = RefreshTokenName, Value = refreshToken },
+            new AuthenticationToken { Name = IdTokenName, Value = "id-token-1" }
         ]);
         var httpContext = CreateHttpContext(exchangeResult, tokenExchange: tokenExchange);
         return new CookieSigningInContext(
@@ -321,24 +348,33 @@ public class AltinnTokenCookieEventsTests
         string altinnToken,
         string refreshToken,
         string? exchangeResult = "exchanged-altinn-token",
-        IAuthenticationService? authenticationService = null)
+        IAuthenticationService? authenticationService = null,
+        string? idToken = null,
+        string? requestPath = null)
     {
         var properties = new AuthenticationProperties();
-        properties.StoreTokens(
-        [
-            new AuthenticationToken { Name = AltinnTokenName, Value = altinnToken },
-            new AuthenticationToken { Name = RefreshTokenName, Value = refreshToken }
-        ]);
+        var tokens = new List<AuthenticationToken>
+        {
+            new() { Name = AltinnTokenName, Value = altinnToken },
+            new() { Name = RefreshTokenName, Value = refreshToken }
+        };
+        if (idToken is not null)
+        {
+            tokens.Add(new AuthenticationToken { Name = IdTokenName, Value = idToken });
+        }
 
-        return CreateContext(properties, exchangeResult, authenticationService);
+        properties.StoreTokens(tokens);
+
+        return CreateContext(properties, exchangeResult, authenticationService, requestPath);
     }
 
     private static CookieValidatePrincipalContext CreateContext(
         AuthenticationProperties properties,
         string? exchangeResult = "exchanged-altinn-token",
-        IAuthenticationService? authenticationService = null)
+        IAuthenticationService? authenticationService = null,
+        string? requestPath = null)
     {
-        var httpContext = CreateHttpContext(exchangeResult, authenticationService);
+        var httpContext = CreateHttpContext(exchangeResult, authenticationService, requestPath: requestPath);
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim("pid", "idporten-person")],
             IdPortenPrincipalClaimsAuthenticationType));
@@ -357,13 +393,21 @@ public class AltinnTokenCookieEventsTests
     private static DefaultHttpContext CreateHttpContext(
         string? exchangeResult = "exchanged-altinn-token",
         IAuthenticationService? authenticationService = null,
-        IAltinnTokenExchangeService? tokenExchange = null)
+        IAltinnTokenExchangeService? tokenExchange = null,
+        string? requestPath = null)
     {
         var services = new ServiceCollection();
         services.AddSingleton<IAltinnTokenExchangeService>(
             tokenExchange ?? new StubTokenExchangeService(exchangeResult));
         services.AddSingleton<IAuthenticationService>(authenticationService ?? new TrackingAuthenticationService());
-        return new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
+        var httpContext = new DefaultHttpContext { RequestServices = services.BuildServiceProvider() };
+        httpContext.Request.Method = HttpMethods.Get;
+        if (requestPath is not null)
+        {
+            httpContext.Request.Path = requestPath;
+        }
+
+        return httpContext;
     }
 
     private const string IdPortenPrincipalClaimsAuthenticationType = "IdPorten";

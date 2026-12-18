@@ -59,6 +59,16 @@ public class AltinnTokenCookieEvents : CookieAuthenticationEvents
 
     public override async Task ValidatePrincipal(CookieValidatePrincipalContext context)
     {
+        if (IsDirectLogoutRequest(context.HttpContext.Request))
+        {
+            // The logout action revokes this sid before OpenIdConnect reads id_token for
+            // id_token_hint. Rejecting the ticket here drops the hint, and ID-Porten then
+            // leaves the browser on its logout page instead of returning to BrokerBox.
+            // Do not renew either: a refreshed cookie would outlive the logout.
+            context.ShouldRenew = false;
+            return;
+        }
+
         var sid = GetItem(context.Properties, OidcSessionKeys.Sid);
         var sub = GetItem(context.Properties, OidcSessionKeys.Sub);
         if (await _logoutSessionStore.IsRevokedAsync(sid, sub, context.Properties.IssuedUtc))
@@ -161,11 +171,7 @@ public class AltinnTokenCookieEvents : CookieAuthenticationEvents
             return;
         }
 
-        context.Properties.StoreTokens(
-        [
-            new AuthenticationToken { Name = OidcSessionKeys.AltinnToken, Value = newAltinnToken },
-            new AuthenticationToken { Name = OidcSessionKeys.IdPortenRefreshToken, Value = rotated.RefreshToken }
-        ]);
+        OidcSessionTokens.Store(context.Properties, newAltinnToken, rotated.RefreshToken);
     }
 
     /// <summary>
@@ -175,21 +181,10 @@ public class AltinnTokenCookieEvents : CookieAuthenticationEvents
     /// </summary>
     private static void RetainRotatedRefreshToken(CookieSigningInContext context, IdPortenTokens rotated)
     {
-        var currentAltinn = context.Properties.GetTokenValue(OidcSessionKeys.AltinnToken);
-        if (string.IsNullOrEmpty(currentAltinn))
-        {
-            context.Properties.StoreTokens(
-            [
-                new AuthenticationToken { Name = OidcSessionKeys.IdPortenRefreshToken, Value = rotated.RefreshToken }
-            ]);
-            return;
-        }
-
-        context.Properties.StoreTokens(
-        [
-            new AuthenticationToken { Name = OidcSessionKeys.AltinnToken, Value = currentAltinn },
-            new AuthenticationToken { Name = OidcSessionKeys.IdPortenRefreshToken, Value = rotated.RefreshToken }
-        ]);
+        OidcSessionTokens.Store(
+            context.Properties,
+            context.Properties.GetTokenValue(OidcSessionKeys.AltinnToken),
+            rotated.RefreshToken);
     }
 
     private const int MaxCachedRotationHops = 5;
@@ -309,14 +304,14 @@ public class AltinnTokenCookieEvents : CookieAuthenticationEvents
             return false;
         }
 
-        context.Properties.StoreTokens(
-        [
-            new AuthenticationToken { Name = OidcSessionKeys.AltinnToken, Value = newAltinnToken },
-            new AuthenticationToken { Name = OidcSessionKeys.IdPortenRefreshToken, Value = refreshed.RefreshToken }
-        ]);
+        OidcSessionTokens.Store(context.Properties, newAltinnToken, refreshed.RefreshToken);
         context.ShouldRenew = true;
         return true;
     }
+
+    private static bool IsDirectLogoutRequest(HttpRequest request)
+        => HttpMethods.IsGet(request.Method)
+            && request.Path.Equals(IdPortenDirectAuthDefaults.LogoutPath, StringComparison.OrdinalIgnoreCase);
 
     private static string? GetItem(AuthenticationProperties properties, string key)
         => properties.Items.TryGetValue(key, out var value) ? value : null;

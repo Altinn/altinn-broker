@@ -6,6 +6,7 @@ namespace Altinn.Broker.API.IdPortenDirectAuth;
 internal static class IdPortenDirectAuthDefaults
 {
     public const string CallbackPath = "/broker/api/v1/authentication/callback";
+    public const string LogoutPath = "/broker/api/v1/authentication/logout";
     public const string PostLogoutRedirectUri = "/";
     public const string RequiredAcr = "idporten-loa-substantial";
     public const string CookieName = "AltinnBrokerSession";
